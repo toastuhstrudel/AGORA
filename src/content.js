@@ -797,13 +797,7 @@ async function injectPostContent() {
       } else {
         console.log('[TweetAssist] Text injected successfully');
       }
-
-      // Final wait for React to process
-      await new Promise(r => setTimeout(r, 500));
     }
-
-    // Clear pending
-    await chrome.storage.local.remove(['pending-post']);
     console.log('[TweetAssist] Injection complete');
 
     // 3. Auto-click Post (Wait for button enable)
@@ -1052,4 +1046,367 @@ async function injectMediaFile(base64Data, fileName) {
   } catch (error) {
     console.error('[TweetAssist] Error injecting media:', error);
   }
+}
+
+// ============================================
+// Profile Scraper (for AI Training)
+// ============================================
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'scrape-user-profile') {
+    scrapeUserProfile(message.count).then(data => {
+      sendResponse({ success: true, ...data });
+    }).catch(err => {
+      sendResponse({ success: false, error: err.message });
+    });
+    return true; // async response
+  }
+});
+
+async function scrapeUserProfile(targetCount = 10) {
+  console.log(`[TweetAssist] Starting profile scrape for ${targetCount} tweets...`);
+
+  // Create and show the scan progress popup overlay
+  const overlay = createScanProgressOverlay(targetCount);
+  document.body.appendChild(overlay);
+
+  const collectedTweets = new Set();
+  const results = [];
+  let noNewTweetsCount = 0;
+  let profilePicUrl = null;
+
+  // Helper to update progress counter
+  function updateProgress(current) {
+    const counterEl = overlay.querySelector('.scan-popup-counter');
+    if (counterEl) {
+      counterEl.textContent = `${current}/${targetCount}`;
+    }
+    const statusEl = overlay.querySelector('.scan-popup-status');
+    if (statusEl) {
+      statusEl.textContent = current === 0 ? 'Initializing scan...' : 'Scanning tweets...';
+    }
+  }
+
+  // Helper to extract text from a tweet element
+  function getTweetText(article) {
+    const textNode = article.querySelector('[data-testid="tweetText"]');
+    return textNode ? textNode.innerText : null;
+  }
+
+  // Helper to check if it's a re-post (retweet)
+  function isRetweet(article) {
+    // Look for "Reposted" label at top of tweet
+    const header = article.innerText.split('\n')[0];
+    return header.includes('reposted');
+  }
+
+  // Attempt to grab profile picture
+  function findProfilePic() {
+    // Try main profile image (large)
+    const mainImg = document.querySelector('a[href*="/photo"] img[src*="profile_images"]');
+    if (mainImg) return mainImg.src;
+
+    // Fallback: Try any avatar in the timeline that looks like the user
+    // (This is trickier, relying on the first tweet usually being them or pinned)
+    const firstAvatar = document.querySelector('article [data-testid="Tweet-User-Avatar"] img');
+    if (firstAvatar) return firstAvatar.src;
+
+    return null;
+  }
+
+  // Scroll and scrape loop
+  while (results.length < targetCount && noNewTweetsCount < 5) {
+    // Try to grab profile pic if we haven't yet
+    if (!profilePicUrl) profilePicUrl = findProfilePic();
+
+    const articles = document.querySelectorAll('article[data-testid="tweet"]');
+    let addedSome = false;
+
+    for (const article of articles) {
+      if (results.length >= targetCount) break;
+
+      const text = getTweetText(article);
+      // Generate a simple signature to avoid duplicates
+      const signature = text ? text.substring(0, 50) : null;
+
+      if (text && signature && !collectedTweets.has(signature)) {
+        // Skip simple retweets if possible
+        if (isRetweet(article)) continue;
+
+        collectedTweets.add(signature);
+        results.push(text);
+        addedSome = true;
+
+        // Update progress counter
+        updateProgress(results.length);
+
+        // Highlight scanned tweet visually
+        article.style.borderLeft = "4px solid #00ba7c";
+      }
+    }
+
+    if (!addedSome) {
+      noNewTweetsCount++;
+      // Wait longer if we are hitting end or loading
+      await new Promise(r => setTimeout(r, 2000));
+    } else {
+      noNewTweetsCount = 0;
+      await new Promise(r => setTimeout(r, 800)); // Small delay between batches
+    }
+
+    // Scroll down
+    window.scrollBy(0, 800);
+    await new Promise(r => setTimeout(r, 1000));
+  }
+
+  console.log(`[TweetAssist] Scrape complete. Collected ${results.length} tweets. Pic: ${profilePicUrl}`);
+
+  // Update overlay to show completion
+  const statusEl = overlay.querySelector('.scan-popup-status');
+  if (statusEl) {
+    statusEl.textContent = 'Scan complete! Closing...';
+  }
+
+  // Remove overlay after brief delay
+  setTimeout(() => {
+    overlay.remove();
+  }, 1000);
+
+  return { tweets: results, profilePic: profilePicUrl };
+}
+
+// Create the scan progress popup overlay - Liquid Glass style (iOS 26)
+function createScanProgressOverlay(targetCount) {
+  // Inject styles if not present
+  if (!document.getElementById('tweet-assist-scan-popup-styles')) {
+    const style = document.createElement('style');
+    style.id = 'tweet-assist-scan-popup-styles';
+    style.textContent = `
+      .scan-popup-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: radial-gradient(ellipse at center, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.7) 100%);
+        backdrop-filter: blur(24px) saturate(180%);
+        -webkit-backdrop-filter: blur(24px) saturate(180%);
+        z-index: 999999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+      }
+
+      .scan-popup-modal {
+        position: relative;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.12) 0%,
+          rgba(255, 255, 255, 0.05) 50%,
+          rgba(255, 255, 255, 0.08) 100%
+        );
+        backdrop-filter: blur(60px) saturate(200%);
+        -webkit-backdrop-filter: blur(60px) saturate(200%);
+        border-radius: 32px;
+        padding: 40px 48px;
+        max-width: 360px;
+        width: 90%;
+        text-align: center;
+
+        /* Liquid Glass specular highlight - top edge shine */
+        border-top: 1px solid rgba(255, 255, 255, 0.4);
+        border-left: 1px solid rgba(255, 255, 255, 0.2);
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+
+        /* Depth shadow */
+        box-shadow:
+          0 24px 80px -12px rgba(0, 0, 0, 0.5),
+          0 8px 24px -8px rgba(0, 0, 0, 0.3),
+          inset 0 1px 1px rgba(255, 255, 255, 0.15),
+          inset 0 -1px 1px rgba(0, 0, 0, 0.1);
+
+        animation: scan-popup-appear 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        overflow: hidden;
+      }
+
+      /* Specular shine animation */
+      .scan-popup-modal::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.03) 45%,
+          rgba(255, 255, 255, 0.08) 50%,
+          rgba(255, 255, 255, 0.03) 55%,
+          transparent 100%
+        );
+        animation: scan-popup-shine 3s ease-in-out infinite;
+        pointer-events: none;
+      }
+
+      @keyframes scan-popup-shine {
+        0%, 100% { left: -100%; }
+        50% { left: 100%; }
+      }
+
+      @keyframes scan-popup-appear {
+        from {
+          opacity: 0;
+          transform: scale(0.92) translateY(20px);
+          filter: blur(10px);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+          filter: blur(0);
+        }
+      }
+
+      .scan-popup-title {
+        font-size: 21px;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.95);
+        margin-bottom: 24px;
+        letter-spacing: -0.4px;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      }
+
+      /* Warning pill - floating capsule style */
+      .scan-popup-warning {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(
+          135deg,
+          rgba(251, 191, 36, 0.2) 0%,
+          rgba(245, 158, 11, 0.12) 100%
+        );
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(251, 191, 36, 0.3);
+        border-top-color: rgba(251, 191, 36, 0.5);
+        border-radius: 100px;
+        padding: 12px 20px;
+        margin-bottom: 28px;
+        box-shadow:
+          0 4px 16px -4px rgba(251, 191, 36, 0.2),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      }
+
+      .scan-popup-warning-icon {
+        font-size: 15px;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+      }
+
+      .scan-popup-warning-text {
+        font-size: 13px;
+        font-weight: 500;
+        color: rgba(251, 191, 36, 0.95);
+        letter-spacing: -0.1px;
+      }
+
+      /* Counter container - lensing effect */
+      .scan-popup-counter-container {
+        position: relative;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.08) 0%,
+          rgba(255, 255, 255, 0.02) 100%
+        );
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-top-color: rgba(255, 255, 255, 0.2);
+        border-radius: 24px;
+        padding: 28px 32px;
+        margin-bottom: 24px;
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.1),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+      }
+
+      .scan-popup-counter {
+        font-size: 56px;
+        font-weight: 700;
+        background: linear-gradient(
+          135deg,
+          #6ee7b7 0%,
+          #3b82f6 50%,
+          #8b5cf6 100%
+        );
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        letter-spacing: -3px;
+        line-height: 1;
+        filter: drop-shadow(0 2px 4px rgba(59, 130, 246, 0.3));
+      }
+
+      .scan-popup-counter-label {
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.45);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-top: 10px;
+        font-weight: 600;
+      }
+
+      /* Status - floating pill */
+      .scan-popup-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        color: rgba(255, 255, 255, 0.7);
+        font-weight: 500;
+        background: rgba(255, 255, 255, 0.06);
+        padding: 10px 18px;
+        border-radius: 100px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .scan-popup-spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        border-top-color: rgba(255, 255, 255, 0.8);
+        border-radius: 50%;
+        animation: scan-popup-spin 0.7s linear infinite;
+      }
+
+      @keyframes scan-popup-spin {
+        to { transform: rotate(360deg); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'scan-popup-overlay';
+  overlay.innerHTML = `
+    <div class="scan-popup-modal">
+      <div class="scan-popup-title">Training AI Personality</div>
+
+      <div class="scan-popup-warning">
+        <span class="scan-popup-warning-icon">⚠</span>
+        <span class="scan-popup-warning-text">Don't close this tab until complete</span>
+      </div>
+
+      <div class="scan-popup-counter-container">
+        <div class="scan-popup-counter">0/${targetCount}</div>
+        <div class="scan-popup-counter-label">Tweets Collected</div>
+      </div>
+
+      <div class="scan-popup-status">
+        <span class="scan-popup-spinner"></span>
+        <span>Initializing scan...</span>
+      </div>
+    </div>
+  `;
+
+  return overlay;
 }

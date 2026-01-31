@@ -35,6 +35,56 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ============================================
+    // Tool Launcher Navigation
+    // ============================================
+
+    const toolLauncher = document.getElementById('tool-launcher');
+    const toolWorkspace = document.getElementById('tool-workspace');
+    const backToLauncherBtn = document.getElementById('back-to-launcher');
+    const activeToolName = document.getElementById('active-tool-name');
+
+    const toolNames = {
+        'personality-generator': 'AI Personality Generator',
+        'url-to-tweets': 'URL → Tweets',
+        'thread-composer': 'Thread Composer'
+    };
+
+    // Tool card click handlers
+    if (toolLauncher && toolWorkspace) {
+        toolLauncher.querySelectorAll('.tool-card:not(.coming-soon)').forEach(card => {
+            card.addEventListener('click', () => {
+                const toolId = card.dataset.tool;
+
+                // Update title
+                if (activeToolName && toolNames[toolId]) {
+                    activeToolName.textContent = toolNames[toolId];
+                }
+
+                // Hide all tool contents, show the selected one
+                document.querySelectorAll('.tool-content').forEach(tc => tc.classList.add('hidden'));
+                const toolContent = document.getElementById(`tool-${toolId}`);
+                if (toolContent) {
+                    toolContent.classList.remove('hidden');
+                }
+
+                // Show workspace, hide launcher
+                toolLauncher.classList.add('hidden');
+                toolWorkspace.classList.remove('hidden');
+            });
+        });
+    }
+
+    // Back button
+    if (backToLauncherBtn && toolLauncher && toolWorkspace) {
+        backToLauncherBtn.addEventListener('click', () => {
+            toolWorkspace.classList.add('hidden');
+            toolLauncher.classList.remove('hidden');
+            // Hide all tool contents
+            document.querySelectorAll('.tool-content').forEach(tc => tc.classList.add('hidden'));
+        });
+    }
+
+    // ============================================
     // Stats Loading
     // ============================================
 
@@ -616,6 +666,45 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // ============================================
+    // Emoji Picker
+    // ============================================
+
+    const emojiPickerBtn = document.getElementById('emoji-picker-btn');
+    const emojiPickerPanel = document.getElementById('emoji-picker-panel');
+
+    if (emojiPickerBtn && emojiPickerPanel && composerTextarea) {
+        // Toggle panel
+        emojiPickerBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            emojiPickerPanel.classList.toggle('hidden');
+        });
+
+        // Insert emoji on click
+        emojiPickerPanel.querySelectorAll('.emoji-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const emoji = item.textContent;
+                const cursorPos = composerTextarea.selectionStart;
+                const textBefore = composerTextarea.value.substring(0, cursorPos);
+                const textAfter = composerTextarea.value.substring(cursorPos);
+
+                composerTextarea.value = textBefore + emoji + textAfter;
+                composerTextarea.focus();
+                composerTextarea.selectionStart = composerTextarea.selectionEnd = cursorPos + emoji.length;
+
+                // Update char count
+                charCountSpan.textContent = composerTextarea.value.length;
+            });
+        });
+
+        // Close panel when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!emojiPickerPanel.contains(e.target) && e.target !== emojiPickerBtn) {
+                emojiPickerPanel.classList.add('hidden');
+            }
+        });
+    }
+
     // Media upload handling
     let pendingMediaBase64 = null;
     let pendingMediaName = null;
@@ -640,7 +729,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             mediaUploadZone.classList.remove('drag-over');
             const file = e.dataTransfer.files[0];
-            if (file && file.type.startsWith('image/')) {
+            if (file && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
                 handleMediaFile(file);
             }
         });
@@ -655,15 +744,31 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function handleMediaFile(file) {
+        if (file.size > 100 * 1024 * 1024) { // 100MB limit
+            showToast('File is too large (max 100MB)', 'error');
+            return;
+        }
+
         const reader = new FileReader();
         reader.onload = () => {
             pendingMediaBase64 = reader.result;
             pendingMediaName = file.name;
 
+            let previewHtml = '';
+            if (file.type.startsWith('video/')) {
+                previewHtml = `
+                    <video src="${reader.result}" controls style="max-width: 100%; max-height: 200px; border-radius: 8px;"></video>
+                 `;
+            } else {
+                previewHtml = `
+                    <img src="${reader.result}" alt="Preview" style="max-width: 100%; max-height: 200px; border-radius: 8px; object-fit: contain;">
+                 `;
+            }
+
             // Show preview
             mediaUploadZone.innerHTML = `
                 <div class="media-preview">
-                    <img src="${reader.result}" alt="Preview" style="max-width: 100%; max-height: 120px; border-radius: 8px;">
+                    ${previewHtml}
                     <div class="media-preview-name">${file.name}</div>
                     <button class="remove-media-btn" type="button">✕ Remove</button>
                 </div>
@@ -684,8 +789,8 @@ document.addEventListener('DOMContentLoaded', function () {
         mediaUploadZone.innerHTML = `
             <div class="upload-placeholder">
                 <span class="upload-icon">🖼️</span>
-                <span>Drop image or click to upload</span>
-                <span class="upload-hint">PNG, JPG, GIF up to 5MB</span>
+                <span>Drop media or click to upload</span>
+                <span class="upload-hint">Images or Videos up to 100MB</span>
             </div>
         `;
     }
@@ -801,7 +906,10 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        postsList.innerHTML = futurePosts.map(post => {
+        // Limit to next 5 posts
+        const displayPosts = futurePosts.slice(0, 5);
+
+        postsList.innerHTML = displayPosts.map(post => {
             const dateObj = new Date(post.scheduledTime);
             const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const timeStr = dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -830,10 +938,11 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.addEventListener('click', async (e) => {
                 const card = e.target.closest('.scheduled-post-card');
                 const postId = card.dataset.postId;
-                if (confirm('Delete this scheduled post?')) {
+
+                showConfirm('Delete Post', 'Are you sure you want to delete this scheduled post?', async () => {
                     await deleteScheduledPost(postId);
                     loadScheduledPosts();
-                }
+                });
             });
         });
 
@@ -913,12 +1022,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
         historySection.style.display = 'block';
 
-        const result = await chrome.storage.local.get(['posted-history']);
+        const result = await chrome.storage.local.get(['posted-history', 'scheduled-posts']);
         const postedHistory = result['posted-history'] || [];
+        const scheduledPosts = result['scheduled-posts'] || [];
 
-        // Filter by selected date
-        const filteredPosts = postedHistory.filter(post => {
+        // Filter posted history by selected date
+        const filteredPosted = postedHistory.filter(post => {
             const postDate = new Date(post.postedAt);
+            return postDate.toDateString() === filterDate.toDateString();
+        });
+
+        // Filter scheduled posts by selected date
+        const filteredScheduled = scheduledPosts.filter(post => {
+            const postDate = new Date(post.scheduledTime);
             return postDate.toDateString() === filterDate.toDateString();
         });
 
@@ -929,10 +1045,23 @@ document.addEventListener('DOMContentLoaded', function () {
             header.textContent = `📜 Posts on ${dateStr}`;
         }
 
-        // Sort by posted time (most recent first)
-        filteredPosts.sort((a, b) => b.postedAt - a.postedAt);
+        // Combine and sort by time
+        const allPosts = [];
 
-        if (filteredPosts.length === 0) {
+        // Add scheduled posts with a type marker
+        filteredScheduled.forEach(post => {
+            allPosts.push({ ...post, _type: 'scheduled', _time: post.scheduledTime });
+        });
+
+        // Add posted history with a type marker
+        filteredPosted.forEach(post => {
+            allPosts.push({ ...post, _type: 'posted', _time: post.postedAt });
+        });
+
+        // Sort by time (earliest first)
+        allPosts.sort((a, b) => a._time - b._time);
+
+        if (allPosts.length === 0) {
             historyList.innerHTML = `
                 <div class="empty-posts">
                     <p>No posts on this day.</p>
@@ -941,40 +1070,84 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        historyList.innerHTML = filteredPosts.map(post => {
-            const dateObj = new Date(post.postedAt);
+        historyList.innerHTML = allPosts.map(post => {
+            const dateObj = new Date(post._time);
             const timeStr = dateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-            const hasMedia = post.mediaBase64 ? '<div class="post-media-preview">🖼️ 1 image attached</div>' : '';
+            const hasMedia = post.mediaBase64 ? '<div class="post-media-preview">🖼️ 1 media attached</div>' : '';
 
-            return `
-                <div class="scheduled-post-card posted" data-post-id="${post.id}">
-                    <div class="post-time">
-                        <span class="post-hour">${timeStr}</span>
+            if (post._type === 'scheduled') {
+                // Scheduled post card
+                return `
+                    <div class="scheduled-post-card" data-post-id="${post.id}">
+                        <div class="post-time">
+                            <span class="post-hour">${timeStr}</span>
+                            <span class="scheduled-badge">⏰ Scheduled</span>
+                        </div>
+                        <div class="post-content">
+                            <p>${escapeHtml(post.text || '').substring(0, 100)}${post.text?.length > 100 ? '...' : ''}</p>
+                            ${hasMedia}
+                        </div>
+                        <div class="post-actions">
+                            <button class="icon-btn post-now-btn" title="Post Now">🚀</button>
+                            <button class="icon-btn danger delete-post-btn" title="Delete">🗑️</button>
+                        </div>
                     </div>
-                    <div class="post-content">
-                        <p>${escapeHtml(post.text || '').substring(0, 100)}${post.text?.length > 100 ? '...' : ''}</p>
-                        ${hasMedia}
+                `;
+            } else {
+                // Posted history card
+                return `
+                    <div class="scheduled-post-card posted" data-post-id="${post.id}">
+                        <div class="post-time">
+                            <span class="post-hour">${timeStr}</span>
+                        </div>
+                        <div class="post-content">
+                            <p>${escapeHtml(post.text || '').substring(0, 100)}${post.text?.length > 100 ? '...' : ''}</p>
+                            ${hasMedia}
+                        </div>
+                        <div class="post-actions">
+                            <span class="posted-badge">✅ Posted</span>
+                            <button class="icon-btn danger delete-history-btn" title="Remove from history">🗑️</button>
+                        </div>
                     </div>
-                    <div class="post-actions">
-                        <span class="posted-badge">✅ Posted</span>
-                        <button class="icon-btn danger delete-history-btn" title="Remove from history">🗑️</button>
-                    </div>
-                </div>
-            `;
+                `;
+            }
         }).join('');
 
-        // Add delete handlers
+        // Add delete handlers for posted history
         historyList.querySelectorAll('.delete-history-btn').forEach(btn => {
             btn.addEventListener('click', async (e) => {
                 const card = e.target.closest('.scheduled-post-card');
                 const postId = card.dataset.postId;
-                if (confirm('Remove this post from history?')) {
+                showConfirm('Remove from History', 'Remove this post from history?', async () => {
                     const result = await chrome.storage.local.get(['posted-history']);
                     let history = result['posted-history'] || [];
                     history = history.filter(p => p.id !== postId);
                     await chrome.storage.local.set({ 'posted-history': history });
                     loadPostedHistory(selectedDate);
-                }
+                });
+            });
+        });
+
+        // Add delete handlers for scheduled posts
+        historyList.querySelectorAll('.delete-post-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const card = e.target.closest('.scheduled-post-card');
+                const postId = card.dataset.postId;
+                showConfirm('Delete Post', 'Delete this scheduled post?', async () => {
+                    await deleteScheduledPost(postId);
+                    loadPostedHistory(selectedDate);
+                    loadScheduledPosts();
+                    highlightDaysWithPosts();
+                });
+            });
+        });
+
+        // Add post-now handlers for scheduled posts
+        historyList.querySelectorAll('.post-now-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const card = e.target.closest('.scheduled-post-card');
+                const postId = card.dataset.postId;
+                await postNow(postId);
             });
         });
     }
@@ -1005,6 +1178,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 // Create date object for selected day
                 selectedDate = new Date(year, monthIndex, dayNumber);
+
+                // POPULATE COMPOSER DATE
+                // Format: YYYY-MM-DD
+                const yyyy = year;
+                const mm = String(monthIndex + 1).padStart(2, '0');
+                const dd = String(dayNumber).padStart(2, '0');
+                const dateStr = `${yyyy}-${mm}-${dd}`;
+
+                const dateInput = document.getElementById('schedule-date');
+                if (dateInput) {
+                    dateInput.value = dateStr;
+                }
 
                 // Load history for that date
                 loadPostedHistory(selectedDate);
@@ -1127,7 +1312,87 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ============================================
+    // ============================================    // Calendar Navigation
+    function setupCalendarNavigation() {
+        const prevBtn = document.getElementById('prev-month');
+        const nextBtn = document.getElementById('next-month');
+        const monthTitle = document.getElementById('calendar-month-title');
+
+        if (prevBtn && nextBtn && monthTitle) {
+            prevBtn.addEventListener('click', () => changeMonth(-1));
+            nextBtn.addEventListener('click', () => changeMonth(1));
+        }
+    }
+
+    function changeMonth(delta) {
+        const monthTitle = document.getElementById('calendar-month-title');
+        const [monthName, yearStr] = monthTitle.textContent.split(' ');
+        const currentData = new Date(`${monthName} 1, ${yearStr}`);
+
+        currentData.setMonth(currentData.getMonth() + delta);
+
+        const newMonthName = currentData.toLocaleString('default', { month: 'long' });
+        const newYear = currentData.getFullYear();
+
+        monthTitle.textContent = `${newMonthName} ${newYear}`;
+
+        // Re-render logic would go here, usually by updating the grid
+        // Since the grid is static/server-side or client-side rendered, 
+        // we need a renderCalendarGrid(date) function. 
+        // The current code SEEMS to rely on existing grid.
+        // I will assume I need to implement a basic `renderCalendarGrid` or assume it exists.
+        // Actually, looking at the code, there IS NO grid renderer visible yet.
+        // The user says "nav arrows... move to next month".
+        // I must implement `renderCalendarGrid` to redraw `.calendar-grid` days.
+
+        renderCalendarGrid(currentData);
+        highlightDaysWithPosts();
+        markTodayOnCalendar();
+    }
+
+    // Basic Calendar Renderer (since it seems missing or hidden)
+    function renderCalendarGrid(date) {
+        const grid = document.querySelector('.calendar-grid');
+        grid.innerHTML = ''; // Clear
+
+        const year = date.getFullYear();
+        const month = date.getMonth();
+
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+
+        const daysInMonth = lastDay.getDate();
+        const startDayOfWeek = firstDay.getDay(); // 0 = Sunday
+
+        // Previous month filler
+        const prevMonthLastDay = new Date(year, month, 0).getDate();
+        for (let i = startDayOfWeek - 1; i >= 0; i--) {
+            const d = prevMonthLastDay - i;
+            grid.innerHTML += `<div class="calendar-day other-month"><span class="day-number">${d}</span></div>`;
+        }
+
+        // Current month
+        for (let i = 1; i <= daysInMonth; i++) {
+            grid.innerHTML += `
+                <div class="calendar-day">
+                    <span class="day-number">${i}</span>
+                </div>
+            `;
+        }
+
+        // Next month filler
+        const totalSlots = grid.children.length;
+        const remaining = 42 - totalSlots; // 6 rows of 7
+        for (let i = 1; i <= remaining; i++) {
+            grid.innerHTML += `<div class="calendar-day other-month"><span class="day-number">${i}</span></div>`;
+        }
+
+        // Re-attach listeners
+        setupCalendarDayClicks();
+    }
+
+    setupCalendarNavigation();
+
     // Missed Posts Management
     // ============================================
 
@@ -1330,4 +1595,1390 @@ document.addEventListener('DOMContentLoaded', function () {
     // Load missed posts on page load
     loadMissedPosts();
 
+    // ============================================
+    // AI Personality Manager
+    // ============================================
+
+    const personalitiesList = document.getElementById('personalities-list');
+    const newPersonaHandleInput = document.getElementById('new-persona-handle');
+    const startScanBtn = document.getElementById('start-scan-btn');
+    const scanProgress = document.getElementById('scan-progress');
+    const scanStatusText = document.getElementById('scan-status-text');
+    const refreshPersonalitiesBtn = document.getElementById('refresh-personalities-btn');
+
+    // Load Personalities
+    async function loadPersonalities() {
+        const result = await chrome.storage.local.get(['ai-personalities']);
+        const personalities = result['ai-personalities'] || [];
+        renderPersonalities(personalities);
+        updateGeneratorDropdown(personalities);
+    }
+
+    function renderPersonalities(personalities) {
+        if (!personalitiesList) return;
+
+        if (personalities.length === 0) {
+            personalitiesList.innerHTML = '<div class="empty-personalities">No personalities yet. Create one below!</div>';
+            return;
+        }
+
+        personalitiesList.innerHTML = personalities.map(p => {
+            let iconHtml;
+            if (p.profilePic) {
+                iconHtml = `<img src="${p.profilePic}" alt="${p.name}" class="personality-icon-img">`;
+            } else {
+                const letter = p.name.replace('@', '').charAt(0).toUpperCase();
+                iconHtml = `<div class="personality-icon-letter">${letter}</div>`;
+            }
+
+            return `
+            <div class="personality-item" data-id="${p.id}">
+                <div class="personality-icon">${iconHtml}</div>
+                <div class="personality-info">
+                    <div class="personality-name">${p.name}</div>
+                    <div class="personality-meta">${p.tweetCount} tweets • ${new Date(p.createdAt).toLocaleDateString()}</div>
+                </div>
+                <button class="icon-btn danger delete-persona-btn" title="Delete">🗑️</button>
+            </div>
+        `;
+        }).join('');
+
+        // Add delete listeners
+        personalitiesList.querySelectorAll('.delete-persona-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const id = e.target.closest('.personality-item').dataset.id;
+                showConfirm('Delete Personality', 'Are you sure you want to delete this AI personality?', async () => {
+                    await deletePersonality(id);
+                });
+            });
+        });
+    }
+
+    function updateGeneratorDropdown(personalities) {
+        const select = document.getElementById('generator-persona-select');
+        if (!select) return;
+
+        // Keep default option
+        const defaultOption = select.options[0];
+        select.innerHTML = '';
+        select.appendChild(defaultOption);
+
+        personalities.forEach(p => {
+            const option = document.createElement('option');
+            option.value = p.id;
+            option.text = p.name;
+            select.appendChild(option);
+        });
+
+        // Enable/disable generator button
+        const generateBtn = document.getElementById('generate-tweets-btn');
+        if (generateBtn) {
+            // Check if valid options exist
+            select.addEventListener('change', () => {
+                generateBtn.disabled = !select.value;
+            });
+        }
+    }
+
+    async function deletePersonality(id) {
+        const result = await chrome.storage.local.get(['ai-personalities']);
+        let personalities = result['ai-personalities'] || [];
+        personalities = personalities.filter(p => p.id !== id);
+        await chrome.storage.local.set({ 'ai-personalities': personalities });
+        loadPersonalities();
+    }
+
+    // Handle Profile Scan
+    if (startScanBtn) {
+        startScanBtn.addEventListener('click', async () => {
+            const handleRaw = newPersonaHandleInput.value.trim();
+            if (!handleRaw) {
+                alert('Please enter a Twitter handle or URL.');
+                return;
+            }
+
+            // Extract handle from URL if needed
+            let handle = handleRaw;
+            if (handle.includes('x.com/') || handle.includes('twitter.com/')) {
+                handle = handle.split('/').pop().split('?')[0];
+            }
+            if (handle.startsWith('@')) handle = handle.substring(1);
+
+            const scanDepth = document.querySelector('input[name="scan-depth"]:checked').value;
+
+            // UI Loading State
+            startScanBtn.disabled = true;
+            scanProgress.classList.remove('hidden');
+            scanStatusText.textContent = `Opening @${handle}...`;
+
+            try {
+                // message service worker
+                const response = await chrome.runtime.sendMessage({
+                    action: 'start-profile-scan',
+                    handle: handle,
+                    count: parseInt(scanDepth)
+                });
+
+                if (response && response.success && response.tweets && response.tweets.length > 0) {
+                    scanStatusText.textContent = 'Training AI...';
+
+                    // Create new personality
+                    const newPersona = {
+                        id: `ai_${Date.now()}`,
+                        name: `@${handle}`,
+                        handle: handle,
+                        tweets: response.tweets,
+                        profilePic: response.profilePic,
+                        tweetCount: response.tweets.length,
+                        createdAt: Date.now()
+                    };
+
+                    // Save
+                    const result = await chrome.storage.local.get(['ai-personalities']);
+                    const personalities = result['ai-personalities'] || [];
+                    personalities.push(newPersona);
+                    await chrome.storage.local.set({ 'ai-personalities': personalities });
+
+                    // Reset UI
+                    scanStatusText.textContent = 'Success!';
+                    setTimeout(() => {
+                        scanProgress.classList.add('hidden');
+                        startScanBtn.disabled = false;
+                        newPersonaHandleInput.value = '';
+                        loadPersonalities();
+                        showToast(`Successfully created personality for @${handle} with ${response.tweets.length} tweets.`, 'success');
+                    }, 1000);
+
+                } else {
+                    throw new Error(response.error || 'No tweets found or scan failed.');
+                }
+
+            } catch (err) {
+                console.error(err);
+                showToast('Scan failed: ' + err.message, 'error');
+                startScanBtn.disabled = false;
+                scanProgress.classList.add('hidden');
+            }
+        });
+    }
+
+    if (refreshPersonalitiesBtn) {
+        refreshPersonalitiesBtn.addEventListener('click', loadPersonalities);
+    }
+
+    // ============================================
+    // AI Tweet Generator
+    // ============================================
+
+    const generateTweetsBtn = document.getElementById('generate-tweets-btn');
+    const generatorTopic = document.getElementById('generator-topic');
+    const generatorVibe = document.getElementById('generator-vibe');
+    const generatorPersonaSelect = document.getElementById('generator-persona-select');
+    const generatedResults = document.getElementById('generated-results');
+    const generatedCardsContainer = document.getElementById('generated-cards-container');
+
+    // Load Generated Drafts on Init
+    loadGeneratedDrafts();
+
+    async function loadGeneratedDrafts() {
+        const result = await chrome.storage.local.get(['generated-drafts']);
+        const drafts = result['generated-drafts'] || [];
+        if (drafts.length > 0) {
+            generatedResults.classList.remove('hidden');
+            renderGeneratedDrafts(drafts);
+        }
+    }
+
+    // Helper to render drafts
+    function renderGeneratedDrafts(drafts) {
+        generatedCardsContainer.className = 'tweets-grid';
+
+        // Render draft cards
+        generatedCardsContainer.innerHTML = drafts.map(draft => {
+            const color = getColorForString(draft.personaHandle || 'unknown');
+            const scheduledClass = draft.scheduled ? 'is-scheduled' : '';
+            return `
+                <div class="generated-card ${scheduledClass}" data-id="${draft.id}">
+                    <button class="delete-generated-btn" title="Delete Draft">×</button>
+                    <div class="generated-persona-badge" style="background: ${color}">
+                        ${draft.personaHandle || '@Unknown'}
+                    </div>
+                    ${draft.scheduled ? '<div class="scheduled-badge">Scheduled</div>' : ''}
+
+                    <textarea class="generated-content-edit" spellcheck="false">${escapeHtml(draft.text)}</textarea>
+
+                    <div class="generated-card-actions">
+                        <button class="btn-primary small schedule-generated-btn">
+                            📅 Schedule
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Attach Listeners
+        generatedCardsContainer.querySelectorAll('.generated-card').forEach(card => {
+            const id = card.dataset.id;
+            const textarea = card.querySelector('.generated-content-edit');
+
+            // Save on Edit (Debounced)
+            textarea.addEventListener('input', () => {
+                updateDraftText(id, textarea.value);
+            });
+
+            // Schedule
+            card.querySelector('.schedule-generated-btn').addEventListener('click', () => {
+                scheduleDraft(id, textarea.value);
+            });
+
+            // Delete
+            card.querySelector('.delete-generated-btn').addEventListener('click', () => {
+                showConfirm('Delete Content', 'Are you sure you want to delete this generated tweet?', async () => {
+                    await deleteDraft(id);
+                });
+            });
+        });
+    }
+
+    // Storage Actions
+    async function updateDraftText(id, newText) {
+        const result = await chrome.storage.local.get(['generated-drafts']);
+        const drafts = result['generated-drafts'] || [];
+        const index = drafts.findIndex(d => d.id === id);
+        if (index !== -1) {
+            drafts[index].text = newText;
+            await chrome.storage.local.set({ 'generated-drafts': drafts });
+        }
+    }
+
+    async function deleteDraft(id) {
+        const result = await chrome.storage.local.get(['generated-drafts']);
+        let drafts = result['generated-drafts'] || [];
+        drafts = drafts.filter(d => d.id !== id);
+        await chrome.storage.local.set({ 'generated-drafts': drafts });
+
+        // UI Update
+        const card = document.querySelector(`.generated-card[data-id="${id}"]`);
+        if (card) {
+            card.style.opacity = '0';
+            setTimeout(() => card.remove(), 300);
+        }
+        if (drafts.length === 0) generatedResults.classList.add('hidden');
+    }
+
+    function scheduleDraft(id, text) {
+        // Mark as scheduled in storage
+        chrome.storage.local.get(['generated-drafts']).then(async (result) => {
+            const drafts = result['generated-drafts'] || [];
+            const index = drafts.findIndex(d => d.id === id);
+            if (index !== -1) {
+                drafts[index].scheduled = true;
+                await chrome.storage.local.set({ 'generated-drafts': drafts });
+
+                // Update UI visually
+                const card = document.querySelector(`.generated-card[data-id="${id}"]`);
+                if (card) {
+                    card.classList.add('is-scheduled');
+                    if (!card.querySelector('.scheduled-badge')) {
+                        const badge = document.createElement('div');
+                        badge.className = 'scheduled-badge';
+                        badge.textContent = 'Scheduled';
+                        card.insertBefore(badge, card.querySelector('.generated-content-edit'));
+                    }
+                }
+            }
+        });
+
+        // Use existing navigation logic
+        document.querySelector('.nav-item[data-section="calendar"]').click();
+        const composer = document.querySelector('.composer-textarea');
+        if (composer) {
+            composer.value = text;
+            composer.dispatchEvent(new Event('input', { bubbles: true }));
+            composer.focus();
+        }
+    }
+
+    // Color Hash
+    function getColorForString(str) {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const c = (hash & 0x00FFFFFF).toString(16).toUpperCase();
+        return '#' + "00000".substring(0, 6 - c.length) + c;
+    }
+
+    // Modal Helper
+    function showConfirm(title, message, onConfirm) {
+        const modal = document.getElementById('confirm-modal');
+        if (!modal) {
+            if (confirm(message)) onConfirm(); // Fallback
+            return;
+        }
+
+        const titleEl = document.getElementById('confirm-title');
+        const msgEl = document.getElementById('confirm-message');
+        const okBtn = document.getElementById('confirm-ok-btn');
+        const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+
+        const close = () => {
+            modal.classList.add('hidden');
+            okBtn.onclick = null;
+            cancelBtn.onclick = null;
+        };
+
+        modal.classList.remove('hidden');
+
+        okBtn.onclick = () => {
+            onConfirm();
+            close();
+        };
+
+        cancelBtn.onclick = close;
+
+        // Close on outside click
+        modal.onclick = (e) => {
+            if (e.target === modal) close();
+        };
+    }
+
+    if (generateTweetsBtn) {
+        generateTweetsBtn.addEventListener('click', async () => {
+            const personaId = generatorPersonaSelect.value;
+            const topic = generatorTopic.value.trim();
+            const vibe = generatorVibe.value;
+
+            if (!personaId || !topic) {
+                showToast('Please select a personality and enter a topic.', 'error');
+                return;
+            }
+
+            // Loading state
+            generateTweetsBtn.disabled = true;
+            generateTweetsBtn.innerHTML = '<span class="spinner-small"></span> Generating...';
+            // Don't hide results, just append/prepend later
+
+            try {
+                // Get personality data
+                const result = await chrome.storage.local.get(['ai-personalities']);
+                const personalities = result['ai-personalities'] || [];
+                const persona = personalities.find(p => p.id === personaId);
+
+                if (!persona) throw new Error('Personality not found');
+
+                // Generate Prompt
+                const tweetSamples = persona.tweets.slice(0, 100).join('\n---\n');
+
+                let vibeInstruction = "";
+                if (vibe === 'excited') vibeInstruction = "Make it very excited with emojis.";
+                if (vibe === 'cynical') vibeInstruction = "Make it cynical, sarcastic, and dry.";
+                if (vibe === 'informative') vibeInstruction = "Make it educational and factual.";
+                if (vibe === 'shitpost') vibeInstruction = "Make it an internet shitpost, lowercase, maybe chaotic.";
+
+                const systemPrompt = `You are a social media manager for the account @${persona.handle}. 
+                Your goal is to write tweets that sound EXACTLY like this user based on their history.
+                
+                Here are examples of their past tweets:
+                ${tweetSamples}
+                
+                Task: Write 3 variations of a new tweet about: "${topic}".
+                ${vibeInstruction}
+                
+                Rules:
+                1. Match the length, formatting, capitalization, and tone of the examples.
+                2. Do not use hashtags unless the examples use them frequently.
+                3. CRITICAL: Separate each tweet option with "|||". Do NOT use numbering.
+                4. Output Example: First tweet text|||Second tweet text|||Third tweet text`;
+
+                // Call AI API
+                const apiResult = await callAIAPI(systemPrompt);
+
+                if (apiResult) {
+                    // Robust parsing: split by separator, or fallback to newlines if separator missing
+                    let options = [];
+                    if (apiResult.includes('|||')) {
+                        options = apiResult.split('|||');
+                    } else {
+                        // Fallback: split by double newlines or numbered lists
+                        options = apiResult.split(/\n\d+\.|\n\n/).filter(t => t.trim().length > 10);
+                    }
+
+                    options = options.map(s => s.trim()).filter(s => s.length > 0);
+
+                    // Create Draft Objects
+                    const newDrafts = options.map(text => ({
+                        id: `draft_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                        text: text,
+                        personaHandle: persona.handle,
+                        personaId: personaId,
+                        createdAt: Date.now(),
+                        scheduled: false
+                    }));
+
+                    // Save to Storage (Prepend)
+                    const storeResult = await chrome.storage.local.get(['generated-drafts']);
+                    const existingDrafts = storeResult['generated-drafts'] || [];
+                    const updatedDrafts = [...newDrafts, ...existingDrafts];
+
+                    await chrome.storage.local.set({ 'generated-drafts': updatedDrafts });
+
+                    generatedResults.classList.remove('hidden');
+                    renderGeneratedDrafts(updatedDrafts);
+                }
+
+            } catch (err) {
+                console.error(err);
+                showToast('Generation failed: ' + err.message, 'error');
+            } finally {
+                generateTweetsBtn.disabled = false;
+                generateTweetsBtn.innerHTML = '<span>✨</span> Generate Tweets';
+            }
+        });
+    }
+
+    // Helper for AI API call (Similar to content.js but simpler context)
+    async function callAIAPI(promptText) {
+        const stored = await chrome.storage.local.get(['open-ai-key', 'gemini-api-key', 'xai-api-key', 'ai-provider', 'openai-model', 'gemini-model', 'xai-model']);
+        const provider = stored['ai-provider'] || 'gemini';
+
+        let replyContent = "";
+
+        if (provider === 'openai') {
+            const apiKey = stored['open-ai-key'];
+            if (!apiKey) throw new Error("OpenAI API Key missing");
+            const model = stored['openai-model'] || 'gpt-3.5-turbo';
+
+            const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + apiKey
+                },
+                body: JSON.stringify({
+                    messages: [{ role: "user", content: promptText }],
+                    model: model,
+                    temperature: 0.8
+                })
+            });
+
+            if (!response.ok) throw new Error((await response.json()).error.message);
+            const data = await response.json();
+            replyContent = data.choices[0].message.content;
+
+        } else if (provider === 'xai') {
+            const apiKey = stored['xai-api-key'];
+            if (!apiKey) throw new Error("xAI API Key missing");
+            const model = stored['xai-model'] || 'grok-4-1-fast-non-reasoning';
+
+            const response = await fetch('https://api.x.ai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + apiKey
+                },
+                body: JSON.stringify({
+                    messages: [{ role: "user", content: promptText }],
+                    model: model,
+                    temperature: 0.8
+                })
+            });
+
+            if (!response.ok) throw new Error("xAI API Error");
+            const data = await response.json();
+            replyContent = data.choices[0].message.content;
+
+        } else {
+            // Gemini
+            const apiKey = stored['gemini-api-key'];
+            if (!apiKey) throw new Error("Gemini API Key missing");
+            const model = stored['gemini-model'] || 'gemini-1.5-flash';
+
+            const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: promptText }] }]
+                })
+            });
+
+            if (!response.ok) throw new Error("Gemini API Error");
+            const data = await response.json();
+            replyContent = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        }
+
+        return replyContent;
+    }
+
+    // Initialize content creation tab
+    loadPersonalities();
+
+
+    // Helper to escape HTML to prevent XSS
+    function escapeHtml(unsafe) {
+        if (!unsafe) return "";
+        return unsafe
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // Toast Notification Helper
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+
+        // Icons
+        let icon = 'ℹ️';
+        if (type === 'success') icon = '✅';
+        if (type === 'error') icon = '❌';
+
+        toast.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 18px;">${icon}</span>
+                <span>${escapeHtml(message)}</span>
+            </div>
+            <button class="toast-close">×</button>
+        `;
+
+        // Close button
+        toast.querySelector('.toast-close').addEventListener('click', () => {
+            toast.style.animation = 'fadeOut 0.3s forwards';
+            setTimeout(() => toast.remove(), 300);
+        });
+
+        // Auto remove
+        setTimeout(() => {
+            if (toast.isConnected) {
+                toast.style.animation = 'fadeOut 0.3s forwards';
+                setTimeout(() => toast.remove(), 300);
+            }
+        }, 5000);
+
+        container.appendChild(toast);
+    }
+
+    // Replace native alerts where appropriate
+    window.alert = function (msg) {
+        showToast(msg, 'info');
+    };
+
+    // ============================================
+    // URL → Tweets Tool
+    // ============================================
+
+    const urlInput = document.getElementById('url-input');
+    const urlPersonaSelect = document.getElementById('url-persona-select');
+    const urlOutputType = document.getElementById('url-output-type');
+    const extractAndGenerateBtn = document.getElementById('extract-and-generate-btn');
+    const urlExtractionStatus = document.getElementById('url-extraction-status');
+    const urlGeneratedResults = document.getElementById('url-generated-results');
+    const urlGeneratedCards = document.getElementById('url-generated-cards');
+
+    // Populate personality dropdown for URL tool
+    async function populateUrlPersonaDropdown() {
+        const result = await chrome.storage.local.get(['ai-personalities']);
+        const personalities = result['ai-personalities'] || [];
+
+        if (urlPersonaSelect) {
+            urlPersonaSelect.innerHTML = '<option value="">-- Select a Personality --</option>';
+            personalities.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = `@${p.handle}`;
+                urlPersonaSelect.appendChild(opt);
+            });
+        }
+    }
+    populateUrlPersonaDropdown();
+
+    // Enable/disable generate button based on inputs
+    function updateUrlGenerateButton() {
+        if (extractAndGenerateBtn && urlInput && urlPersonaSelect) {
+            const hasUrl = urlInput.value.trim().length > 0;
+            const hasPersona = urlPersonaSelect.value !== '';
+            extractAndGenerateBtn.disabled = !(hasUrl && hasPersona);
+        }
+    }
+
+    if (urlInput) urlInput.addEventListener('input', updateUrlGenerateButton);
+    if (urlPersonaSelect) urlPersonaSelect.addEventListener('change', updateUrlGenerateButton);
+
+    // Detect URL type
+    function detectUrlType(url) {
+        if (url.includes('youtube.com/watch') || url.includes('youtu.be/')) {
+            return 'youtube';
+        }
+        return 'article';
+    }
+
+    // Extract YouTube video ID
+    function extractYouTubeId(url) {
+        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+        const match = url.match(regExp);
+        return (match && match[2].length === 11) ? match[2] : null;
+    }
+
+    // Fetch YouTube transcript using UI automation
+    async function fetchYouTubeTranscript(videoId) {
+        try {
+            // Get video metadata
+            const metaResponse = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+            const metaData = await metaResponse.json();
+            const title = metaData.title || 'Unknown Video';
+
+            let transcript = '';
+            let extractionMethod = 'none';
+
+            // Open YouTube page and extract transcript via UI
+            try {
+                console.log('[URL Tool] Opening YouTube tab to extract transcript...');
+
+                // Use active tab - YouTube doesn't fully render in background tabs
+                const tab = await chrome.tabs.create({
+                    url: `https://www.youtube.com/watch?v=${videoId}`,
+                    active: true  // Must be active for YouTube to fully load UI
+                });
+
+                // Mute the tab immediately to prevent audio
+                await chrome.tabs.update(tab.id, { muted: true });
+
+                // Wait for page to fully load (YouTube needs time for dynamic content)
+                await new Promise(resolve => setTimeout(resolve, 6000));
+
+                const results = await chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    world: 'MAIN',
+                    func: async () => {
+                        const logs = [];
+                        const log = (msg) => {
+                            logs.push(msg);
+                            // Update overlay if exists
+                            const statusEl = document.getElementById('tweet-assist-status-text');
+                            if (statusEl) statusEl.textContent = msg;
+                        };
+                        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+                        const createOverlay = () => {
+                            if (document.getElementById('tweet-assist-overlay')) return;
+
+                            // Create Overlay Container (Full Screen Blur)
+                            const overlay = document.createElement('div');
+                            overlay.id = 'tweet-assist-overlay';
+                            overlay.style.cssText = `
+                                position: fixed;
+                                top: 0;
+                                left: 0;
+                                right: 0;
+                                bottom: 0;
+                                background: radial-gradient(ellipse at center, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.7) 100%);
+                                backdrop-filter: blur(24px) saturate(180%);
+                                -webkit-backdrop-filter: blur(24px) saturate(180%);
+                                z-index: 999999;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+                            `;
+
+                            // Create Modal
+                            const modal = document.createElement('div');
+                            modal.className = 'scan-popup-modal'; // reusing class name for style consistency if stylesheet injected, but we'll inline styles
+                            modal.style.cssText = `
+                                position: relative;
+                                background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.08) 100%);
+                                backdrop-filter: blur(60px) saturate(200%);
+                                -webkit-backdrop-filter: blur(60px) saturate(200%);
+                                border-radius: 32px;
+                                padding: 40px 48px;
+                                max-width: 360px;
+                                width: 90%;
+                                text-align: center;
+                                border-top: 1px solid rgba(255, 255, 255, 0.4);
+                                border-left: 1px solid rgba(255, 255, 255, 0.2);
+                                border-right: 1px solid rgba(255, 255, 255, 0.1);
+                                border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+                                box-shadow: 0 24px 80px -12px rgba(0, 0, 0, 0.5), 0 8px 24px -8px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.15), inset 0 -1px 1px rgba(0, 0, 0, 0.1);
+                                animation: scan-popup-appear 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+                                overflow: hidden;
+                            `;
+
+                            // Title
+                            const title = document.createElement('div');
+                            title.textContent = 'AI Watch Mode';
+                            title.style.cssText = `
+                                font-size: 21px;
+                                font-weight: 600;
+                                color: rgba(255, 255, 255, 0.95);
+                                margin-bottom: 24px;
+                                letter-spacing: -0.4px;
+                                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+                            `;
+
+                            // Warning Pill
+                            const warning = document.createElement('div');
+                            warning.style.cssText = `
+                                display: inline-flex;
+                                align-items: center;
+                                gap: 8px;
+                                background: linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0%, rgba(245, 158, 11, 0.12) 100%);
+                                backdrop-filter: blur(12px);
+                                border: 1px solid rgba(251, 191, 36, 0.3);
+                                border-top-color: rgba(251, 191, 36, 0.5);
+                                border-radius: 100px;
+                                padding: 12px 20px;
+                                margin-bottom: 28px;
+                                box-shadow: 0 4px 16px -4px rgba(251, 191, 36, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+                            `;
+                            const warnIcon = document.createElement('span');
+                            warnIcon.textContent = '⚠';
+                            warnIcon.style.cssText = 'font-size: 15px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));';
+                            const warnText = document.createElement('span');
+                            warnText.textContent = "AI Watching... Please don't close";
+                            warnText.style.cssText = 'font-size: 13px; font-weight: 500; color: rgba(251, 191, 36, 0.95); letter-spacing: -0.1px;';
+                            warning.appendChild(warnIcon);
+                            warning.appendChild(warnText);
+
+                            // Progress & Status Container (Lensing effect)
+                            const progressBox = document.createElement('div');
+                            progressBox.style.cssText = `
+                                position: relative;
+                                background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+                                border: 1px solid rgba(255, 255, 255, 0.12);
+                                border-top-color: rgba(255, 255, 255, 0.2);
+                                border-radius: 24px;
+                                padding: 28px 32px;
+                                margin-bottom: 24px;
+                                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+                            `;
+
+                            // Progress Bar inside the box for transcript
+                            const progressBarContainer = document.createElement('div');
+                            progressBarContainer.style.cssText = 'height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-bottom: 16px;';
+                            const progressBar = document.createElement('div');
+                            progressBar.id = 'tweet-assist-progress';
+                            progressBar.style.cssText = 'height: 100%; background: linear-gradient(90deg, #6ee7b7, #3b82f6); width: 0%; transition: width 0.3s ease; box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);';
+                            progressBarContainer.appendChild(progressBar);
+
+                            // Status Text
+                            const statusText = document.createElement('div');
+                            statusText.id = 'tweet-assist-status-text';
+                            statusText.textContent = 'Agent joining session...';
+                            statusText.style.cssText = 'font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.7);';
+
+                            progressBox.appendChild(progressBarContainer);
+                            progressBox.appendChild(statusText);
+
+                            // Spinner & Final Status
+                            const bottomStatus = document.createElement('div');
+                            bottomStatus.style.cssText = 'display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(255, 255, 255, 0.5); font-weight: 500;';
+                            const spinner = document.createElement('span');
+                            spinner.style.cssText = 'width: 12px; height: 12px; border: 2px solid rgba(255, 255, 255, 0.1); border-top-color: rgba(255, 255, 255, 0.8); border-radius: 50%; animation: spin 0.7s linear infinite;';
+                            const bottomText = document.createElement('span');
+                            bottomText.textContent = 'Preparing tweets...';
+
+                            bottomStatus.appendChild(spinner);
+                            bottomStatus.appendChild(bottomText);
+
+                            // Assemble
+                            modal.appendChild(title);
+                            modal.appendChild(warning);
+                            modal.appendChild(progressBox);
+                            modal.appendChild(bottomStatus);
+                            overlay.appendChild(modal);
+
+                            // Add animation keyframes
+                            const styleTag = document.createElement('style');
+                            styleTag.textContent = `
+                                @keyframes scan-popup-appear { from { opacity: 0; transform: scale(0.92) translateY(20px); filter: blur(10px); } to { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); } }
+                                @keyframes spin { to { transform: rotate(360deg); } }
+                            `;
+                            document.head.appendChild(styleTag);
+                            document.body.appendChild(overlay);
+                        };
+
+                        try {
+                            createOverlay();
+                            const updateProgress = (pct) => {
+                                const el = document.getElementById('tweet-assist-progress');
+                                if (el) el.style.width = pct + '%';
+                            };
+
+                            log('Agent joining session...');
+                            updateProgress(10);
+
+                            // Helper to click element safely
+                            const clickEl = (el) => {
+                                if (el) {
+                                    el.scrollIntoView({ behavior: 'instant', block: 'center' });
+                                    el.click();
+                                    return true;
+                                }
+                                return false;
+                            };
+
+                            // STEP 1: Scroll down to description area
+                            window.scrollTo(0, 500);
+                            await wait(1500);
+                            updateProgress(30);
+
+                            // STEP 1.5: Check if captions are unavailable
+                            const noCaptionsBtn = document.querySelector('button[aria-label*="unavailable" i]');
+                            if (noCaptionsBtn) {
+                                log('Analyzing video metadata (no audio track)...');
+                            }
+
+                            // STEP 2: Try to find and click "...more" or expand button in description
+                            // First scroll to description area
+                            const descArea = document.querySelector('#description, #description-inline-expander, ytd-watch-metadata');
+                            if (descArea) {
+                                descArea.scrollIntoView({ behavior: 'instant', block: 'start' });
+                                await wait(500);
+                            }
+
+                            const expandSelectors = [
+                                '#expand',
+                                'tp-yt-paper-button#expand',
+                                '#description-inline-expander tp-yt-paper-button',
+                                '[aria-label="Show more"]',
+                                'ytd-text-inline-expander #expand',
+                                '#description-inline-expander [role="button"]'
+                            ];
+
+                            for (const sel of expandSelectors) {
+                                const expandBtn = document.querySelector(sel);
+                                if (expandBtn && expandBtn.offsetParent !== null) {
+                                    log(`Scanning video context...`);
+                                    clickEl(expandBtn);
+                                    await wait(1000);
+                                    break;
+                                }
+                            }
+                            updateProgress(50);
+
+                            // STEP 3: Look for transcript button with multiple selectors
+                            const transcriptBtnSelectors = [
+                                // Modern YouTube (2024+)
+                                'button[aria-label="Show transcript"]',
+                                'ytd-button-renderer[button-renderer] button[aria-label*="transcript" i]',
+                                '#primary-button button[aria-label*="transcript" i]',
+                                // In description area
+                                '#description ytd-video-description-transcript-section-renderer button',
+                                'ytd-video-description-transcript-section-renderer button',
+                                // Fallback: find by text content
+                            ];
+
+                            let transcriptBtn = null;
+
+                            // Direct selector check first
+                            for (const sel of transcriptBtnSelectors) {
+                                const btn = document.querySelector(sel);
+                                if (btn && btn.offsetParent !== null) {
+                                    transcriptBtn = btn;
+                                    // log(`Found transcript button: ${sel}`); // Internal debug only
+                                    break;
+                                }
+                            }
+
+                            // Fallback: search by text content
+                            if (!transcriptBtn) {
+                                const btn = findBtnByText('show transcript');
+                                if (btn) {
+                                    transcriptBtn = btn.closest('button');
+                                    // log('Found transcript button by text content');
+                                }
+                            }
+
+                            if (transcriptBtn) {
+                                log('Listening to audio track...');
+                                updateProgress(70);
+                                clickEl(transcriptBtn);
+
+                                // STEP 4: Poll for transcript segments to appear (YouTube loads them dynamically)
+                                const segmentSelectors = [
+                                    'ytd-transcript-segment-renderer',
+                                    'ytd-transcript-segment-list-renderer ytd-transcript-segment-renderer',
+                                    '#segments-container ytd-transcript-segment-renderer'
+                                ];
+
+                                let segments = [];
+                                let pollAttempts = 0;
+                                const maxPollAttempts = 10; // 5 seconds total
+
+                                while (pollAttempts < maxPollAttempts && segments.length === 0) {
+                                    await wait(500);
+                                    pollAttempts++;
+
+                                    for (const sel of segmentSelectors) {
+                                        segments = document.querySelectorAll(sel);
+                                        if (segments.length > 0) {
+                                            log(`Processing speech patterns...`);
+                                            break;
+                                        }
+                                    }
+                                }
+                                updateProgress(90);
+
+                                if (segments.length > 0) {
+                                    const textParts = [];
+                                    segments.forEach(seg => {
+                                        // Get transcript text from segment - look for the text part specifically
+                                        const textEl = seg.querySelector('yt-formatted-string.segment-text') ||
+                                            seg.querySelector('.segment-text') ||
+                                            seg.querySelector('yt-formatted-string:not([aria-label])') ||
+                                            seg.querySelector('yt-formatted-string');
+                                        if (textEl) {
+                                            const text = textEl.textContent?.trim();
+                                            // Exclude timestamps (format: 0:00 or 00:00:00)
+                                            if (text && !text.match(/^[\d:]+$/) && text.length > 2) {
+                                                textParts.push(text);
+                                            }
+                                        }
+                                    });
+
+                                    // If no text from individual segments, try getting all text from panel
+                                    if (textParts.length === 0) {
+                                        log('Individual segments empty, trying panel text...');
+                                        const panel = document.querySelector('ytd-transcript-renderer, ytd-engagement-panel-section-list-renderer[target-id*="transcript"]');
+                                        if (panel) {
+                                            // Get all yt-formatted-string elements that are likely transcript text
+                                            const allText = Array.from(panel.querySelectorAll('yt-formatted-string'))
+                                                .map(el => el.textContent?.trim())
+                                                .filter(t => t && !t.match(/^[\d:]+$/) && t.length > 3)
+                                                .join(' ');
+                                            if (allText.length > 100) {
+                                                textParts.push(allText);
+                                            }
+                                        }
+                                    }
+
+                                    const fullText = textParts.join(' ').replace(/\s+/g, ' ').trim();
+                                    log(`Extracted transcript: ${fullText.length} chars`);
+
+                                    if (fullText.length > 100) {
+                                        updateProgress(100);
+                                        log('Extraction complete!');
+                                        await wait(500); // Show 100% briefly
+                                        return {
+                                            success: true,
+                                            type: 'captions',
+                                            content: fullText,
+                                            logs
+                                        };
+                                    }
+                                } else {
+                                    log('No transcript segments found after polling');
+
+                                    // Debug: log engagement panel content
+                                    const engPanel = document.querySelector('ytd-engagement-panel-section-list-renderer[target-id*="transcript"]');
+                                    if (engPanel) {
+                                        log(`Engagement panel found, innerHTML length: ${engPanel.innerHTML.length}`);
+                                    } else {
+                                        log('No engagement panel with transcript target found');
+                                    }
+                                }
+                            } else {
+                                log('Transcript button not found with any selector');
+
+                                // Log what buttons ARE on the page for debugging
+                                const visibleButtons = Array.from(document.querySelectorAll('button[aria-label]'))
+                                    .filter(b => b.offsetParent !== null)
+                                    .map(b => b.getAttribute('aria-label'))
+                                    .slice(0, 10);
+                                log(`Visible buttons: ${visibleButtons.join(', ')
+                                    }`);
+                            }
+
+                            // FALLBACK: Get description
+                            const descEl = document.querySelector('#description-inline-expander, ytd-text-inline-expander, #description, #description-text');
+                            if (descEl) {
+                                log('Falling back to description');
+                                return {
+                                    success: true,
+                                    type: 'description',
+                                    content: descEl.textContent.trim(),
+                                    logs
+                                };
+                            }
+
+                            return { success: false, error: 'No transcript or description found', logs };
+
+                        } catch (err) {
+                            return { success: false, error: err.toString(), logs };
+                        }
+                    }
+                });
+
+                await chrome.tabs.remove(tab.id);
+
+                if (results && results[0] && results[0].result) {
+                    const data = results[0].result;
+                    console.log('[URL Tool] Extraction logs:', data.logs);
+                    console.log('[URL Tool] Extraction result:', data.type || data.error);
+
+                    if (data.success && data.content && data.content.length > 50) {
+                        transcript = data.content;
+                        extractionMethod = data.type;
+                    }
+                }
+            } catch (tabError) {
+                console.error('[URL Tool] Tab extraction failed:', tabError);
+            }
+
+            // Final fallback: fetch page directly for description
+            if (!transcript || transcript.length < 50) {
+                try {
+                    const pageResponse = await fetch(`https://www.youtube.com/watch?v=${videoId}`);
+                    const pageHtml = await pageResponse.text();
+                    const descMatch = pageHtml.match(/"shortDescription":\s*"([\s\S]*?)(?<!\\)"/);
+                    if (descMatch) {
+                        transcript = descMatch[1]
+                            .replace(/\\n/g, '\n')
+                            .replace(/\\"/g, '"')
+                            .replace(/\\u0026/g, '&')
+                            .trim();
+                        extractionMethod = 'description';
+                    }
+                } catch (e) { }
+            }
+
+            console.log('[URL Tool] Final extraction method:', extractionMethod, 'Content length:', transcript.length);
+
+            return {
+                title: title,
+                author: metaData.author_name || 'Unknown',
+                content: transcript || title,
+                type: 'youtube',
+                hasTranscript: transcript.length > 100,
+                extractionMethod: extractionMethod
+            };
+        } catch (error) {
+            console.error('Error fetching YouTube data:', error);
+            return null;
+        }
+    }
+
+    // Fetch article content
+    async function fetchArticleContent(url) {
+        try {
+            // Use a CORS proxy or fetch directly (may fail due to CORS)
+            const response = await fetch(url);
+            const html = await response.text();
+
+            // Parse HTML and extract text content
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+
+            // Get title
+            const title = doc.querySelector('title')?.textContent ||
+                doc.querySelector('h1')?.textContent || 'Article';
+
+            // Get main content (try common selectors)
+            let content = '';
+            const selectors = ['article', 'main', '.post-content', '.entry-content', '.content', 'body'];
+            for (const selector of selectors) {
+                const el = doc.querySelector(selector);
+                if (el) {
+                    content = el.textContent.trim();
+                    break;
+                }
+            }
+
+            // Clean up content
+            content = content.replace(/\s+/g, ' ').substring(0, 5000);
+
+            return {
+                title,
+                content,
+                type: 'article'
+            };
+        } catch (error) {
+            console.error('Error fetching article:', error);
+            return null;
+        }
+    }
+
+    // Generate tweets from extracted content
+    async function generateTweetsFromContent(content, personaId, outputType) {
+        const result = await chrome.storage.local.get(['ai-personalities']);
+        const personalities = result['ai-personalities'] || [];
+        const persona = personalities.find(p => p.id === personaId);
+
+        if (!persona) throw new Error('Personality not found');
+
+        const tweetSamples = persona.tweets.slice(0, 50).join('\n---\n');
+
+        let outputInstruction = '';
+        if (outputType === 'tweets') {
+            outputInstruction = `Write 3 tweet variations about this content. Separate each tweet with "|||".`;
+        } else if (outputType === 'thread') {
+            outputInstruction = `Write a 4-5 tweet thread summarizing the key points. Separate each tweet with "|||". Start with a hook tweet.`;
+        } else if (outputType === 'summary') {
+            outputInstruction = `Write a single engaging summary tweet about this content.`;
+        }
+
+        const systemPrompt = `You are writing tweets in the voice of @${persona.handle}.
+
+Here are examples of their past tweets to match their style:
+${tweetSamples}
+
+Content to turn into tweets:
+Title: ${content.title}
+${content.content.substring(0, 3000)}
+
+Task: ${outputInstruction}
+
+Rules:
+1. Match the tone, length, and formatting of the example tweets.
+2. Make it engaging and shareable.
+3. CRITICAL: Separate each tweet with "|||". Do NOT use numbering.`;
+
+        return await callAIAPI(systemPrompt);
+    }
+
+    // URL Tool: Render drafts in its own container (matching personality generator styling)
+    function renderUrlToolDrafts(drafts) {
+        urlGeneratedCards.innerHTML = drafts.map(draft => {
+            const color = getColorForString(draft.personaHandle || 'unknown');
+            const scheduledClass = draft.scheduled ? 'is-scheduled' : '';
+            return `
+                <div class="generated-card ${scheduledClass}" data-id="${draft.id}">
+                    <button class="delete-generated-btn" title="Delete Draft">×</button>
+                    <div class="generated-persona-badge" style="background: ${color}">
+                        @${draft.personaHandle || 'Unknown'}
+                    </div>
+                    ${draft.scheduled ? '<div class="scheduled-badge">Scheduled</div>' : ''}
+
+                    <textarea class="generated-content-edit" spellcheck="false">${escapeHtml(draft.text)}</textarea>
+
+                    <div class="generated-card-actions">
+                        <button class="btn-primary small schedule-generated-btn">
+                            📅 Schedule
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Attach Listeners
+        urlGeneratedCards.querySelectorAll('.generated-card').forEach(card => {
+            const id = card.dataset.id;
+            const textarea = card.querySelector('.generated-content-edit');
+
+            // Save on Edit (Debounced)
+            textarea.addEventListener('input', () => {
+                updateUrlDraftText(id, textarea.value);
+            });
+
+            // Schedule
+            card.querySelector('.schedule-generated-btn').addEventListener('click', () => {
+                scheduleUrlDraft(id, textarea.value);
+            });
+
+            // Delete
+            card.querySelector('.delete-generated-btn').addEventListener('click', () => {
+                showConfirm('Delete Content', 'Are you sure you want to delete this generated tweet?', async () => {
+                    await deleteUrlDraft(id);
+                });
+            });
+        });
+    }
+
+    // URL Tool: Storage helpers
+    async function updateUrlDraftText(id, newText) {
+        const result = await chrome.storage.local.get(['url-tool-drafts']);
+        const drafts = result['url-tool-drafts'] || [];
+        const index = drafts.findIndex(d => d.id === id);
+        if (index !== -1) {
+            drafts[index].text = newText;
+            await chrome.storage.local.set({ 'url-tool-drafts': drafts });
+        }
+    }
+
+    async function deleteUrlDraft(id) {
+        const result = await chrome.storage.local.get(['url-tool-drafts']);
+        let drafts = result['url-tool-drafts'] || [];
+        drafts = drafts.filter(d => d.id !== id);
+        await chrome.storage.local.set({ 'url-tool-drafts': drafts });
+
+        // UI Update
+        const card = urlGeneratedCards.querySelector(`.generated-card[data-id="${id}"]`);
+        if (card) {
+            card.style.opacity = '0';
+            setTimeout(() => card.remove(), 300);
+        }
+        if (drafts.length === 0) urlGeneratedResults.classList.add('hidden');
+    }
+
+    function scheduleUrlDraft(id, text) {
+        // Mark as scheduled in storage
+        chrome.storage.local.get(['url-tool-drafts']).then(async (result) => {
+            const drafts = result['url-tool-drafts'] || [];
+            const index = drafts.findIndex(d => d.id === id);
+            if (index !== -1) {
+                drafts[index].scheduled = true;
+                await chrome.storage.local.set({ 'url-tool-drafts': drafts });
+
+                // Update UI visually
+                const card = urlGeneratedCards.querySelector(`.generated-card[data-id="${id}"]`);
+                if (card) {
+                    card.classList.add('is-scheduled');
+                    if (!card.querySelector('.scheduled-badge')) {
+                        const badge = document.createElement('div');
+                        badge.className = 'scheduled-badge';
+                        badge.textContent = 'Scheduled';
+                        card.insertBefore(badge, card.querySelector('.generated-content-edit'));
+                    }
+                }
+            }
+        });
+
+        // Navigate to calendar with tweet
+        document.querySelector('.nav-item[data-section="calendar"]').click();
+        const composer = document.querySelector('.composer-textarea');
+        if (composer) {
+            composer.value = text;
+            composer.dispatchEvent(new Event('input', { bubbles: true }));
+            composer.focus();
+        }
+    }
+
+    // URL Tool: Load drafts on init
+    async function loadUrlToolDrafts() {
+        const result = await chrome.storage.local.get(['url-tool-drafts']);
+        const drafts = result['url-tool-drafts'] || [];
+        if (drafts.length > 0) {
+            urlGeneratedResults.classList.remove('hidden');
+            renderUrlToolDrafts(drafts);
+        }
+    }
+    loadUrlToolDrafts();
+
+    // Handle extract and generate button click
+    if (extractAndGenerateBtn) {
+        extractAndGenerateBtn.addEventListener('click', async () => {
+            const url = urlInput.value.trim();
+            const personaId = urlPersonaSelect.value;
+            const outputType = urlOutputType.value;
+
+            if (!url || !personaId) {
+                showToast('Please enter a URL and select a personality.', 'error');
+                return;
+            }
+
+            // Show loading state (keep existing drafts visible)
+            extractAndGenerateBtn.disabled = true;
+            extractAndGenerateBtn.innerHTML = '<span class="spinner-small"></span> Extracting...';
+            urlExtractionStatus.classList.remove('hidden', 'success', 'error');
+            urlExtractionStatus.querySelector('.status-text').textContent = 'Extracting content from URL...';
+
+            try {
+                // Detect URL type and extract content
+                const urlType = detectUrlType(url);
+                let content = null;
+
+                if (urlType === 'youtube') {
+                    const videoId = extractYouTubeId(url);
+                    if (!videoId) throw new Error('Invalid YouTube URL');
+                    content = await fetchYouTubeTranscript(videoId);
+                } else {
+                    content = await fetchArticleContent(url);
+                }
+
+                if (!content) {
+                    throw new Error('Could not extract content from URL');
+                }
+
+                // Update status with extraction details
+                const methodLabel = content.extractionMethod === 'captions' ? '📝 Captions' :
+                    content.extractionMethod === 'description' ? '📄 Description' : '📌 Title only';
+                urlExtractionStatus.querySelector('.status-text').textContent =
+                    `Extracted via ${methodLabel} (${content.content.length} chars). Generating tweets...`;
+                extractAndGenerateBtn.innerHTML = '<span class="spinner-small"></span> Generating...';
+
+                // Generate tweets
+                const apiResult = await generateTweetsFromContent(content, personaId, outputType);
+
+                if (apiResult) {
+                    // Parse tweets
+                    // Parse tweets - Robust handling for multiple separator types
+                    let tweets = [];
+                    if (apiResult.includes('|||')) {
+                        tweets = apiResult.split('|||');
+                    } else if (apiResult.includes('---')) {
+                        tweets = apiResult.split('---');
+                    } else if (apiResult.includes('***')) {
+                        tweets = apiResult.split('***');
+                    } else {
+                        // Fallback: Check for numbered list "1.", "2." at start of lines
+                        const listMatch = apiResult.match(/\n\d+\.\s/);
+                        if (listMatch) {
+                            tweets = apiResult.split(/\n\d+\.\s/);
+                        } else {
+                            tweets = [apiResult];
+                        }
+                    }
+
+                    // Cleanup: trim and remove empty strings
+                    tweets = tweets.map(t => t.trim()).filter(t => t.length > 10);
+
+                    // Get persona handle for display
+                    const personaResult = await chrome.storage.local.get(['ai-personalities']);
+                    const personalities = personaResult['ai-personalities'] || [];
+                    const persona = personalities.find(p => p.id === personaId);
+                    const personaHandle = persona ? persona.handle : 'Unknown';
+
+                    // Create Draft Objects
+                    const newDrafts = tweets.map(text => ({
+                        id: `url_draft_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+                        text: text,
+                        personaHandle: personaHandle,
+                        personaId: personaId,
+                        createdAt: Date.now(),
+                        scheduled: false,
+                        source: 'url-tool',
+                        sourceUrl: url
+                    }));
+
+                    // Save to URL tool's own storage
+                    const storeResult = await chrome.storage.local.get(['url-tool-drafts']);
+                    const existingDrafts = storeResult['url-tool-drafts'] || [];
+                    const updatedDrafts = [...newDrafts, ...existingDrafts];
+
+                    await chrome.storage.local.set({ 'url-tool-drafts': updatedDrafts });
+
+                    // Render in URL tool's own container
+                    renderUrlToolDrafts(updatedDrafts);
+                    urlGeneratedResults.classList.remove('hidden');
+
+                    // Update URL tool status
+                    urlExtractionStatus.classList.add('success');
+                    urlExtractionStatus.querySelector('.status-icon').textContent = '✅';
+                    urlExtractionStatus.querySelector('.status-text').textContent = `Generated ${tweets.length} tweet${tweets.length > 1 ? 's' : ''} from "${content.title}"`;
+
+                    showToast(`Generated ${tweets.length} tweet${tweets.length > 1 ? 's' : ''}!`, 'success');
+                }
+
+            } catch (error) {
+                console.error('URL tool error:', error);
+                urlExtractionStatus.classList.add('error');
+                urlExtractionStatus.querySelector('.status-icon').textContent = '❌';
+                urlExtractionStatus.querySelector('.status-text').textContent = error.message || 'Failed to extract content';
+                showToast(error.message || 'Failed to extract content', 'error');
+            } finally {
+                extractAndGenerateBtn.disabled = false;
+                extractAndGenerateBtn.innerHTML = '<span>✨</span> Extract & Generate';
+            }
+        });
+    }
+
 });
+

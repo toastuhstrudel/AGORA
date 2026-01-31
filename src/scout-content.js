@@ -709,24 +709,28 @@
       </div>
     `;
 
-    // Styles
+    // Styles - Liquid Glass (iOS 26)
     panel.style.cssText = `
       position: fixed;
       bottom: 80px;
       right: 20px;
-      width: 200px;
-      background: rgba(0, 0, 0, 0.95);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      width: 210px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.07) 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.3);
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 24px;
+      box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.5), 0 4px 16px -4px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
       z-index: 99999;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       color: white;
       overflow: hidden;
-      backdrop-filter: blur(20px);
+      backdrop-filter: blur(40px) saturate(180%);
+      -webkit-backdrop-filter: blur(40px) saturate(180%);
     `;
 
-    // Inject additional styles
+    // Inject additional styles - Liquid Glass (iOS 26)
     const style = document.createElement('style');
     style.textContent = `
       #scout-floating-panel .scout-panel-header {
@@ -734,10 +738,21 @@
         justify-content: space-between;
         align-items: center;
         padding: 10px 12px;
-        background: linear-gradient(135deg, rgba(0, 186, 124, 0.3), rgba(29, 155, 240, 0.3));
+        background: linear-gradient(135deg, rgba(0, 186, 124, 0.25) 0%, rgba(29, 155, 240, 0.2) 50%, rgba(0, 186, 124, 0.15) 100%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         font-weight: 600;
         font-size: 14px;
         cursor: move;
+        position: relative;
+      }
+      #scout-floating-panel .scout-panel-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
       }
       #scout-floating-panel .scout-panel-header button {
         background: none;
@@ -746,10 +761,11 @@
         font-size: 18px;
         cursor: pointer;
         opacity: 0.7;
-        transition: opacity 0.2s;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #scout-floating-panel .scout-panel-header button:hover {
         opacity: 1;
+        transform: scale(1.1);
       }
       #scout-floating-panel .scout-panel-body {
         padding: 12px;
@@ -777,8 +793,12 @@
         flex-direction: column;
         gap: 8px;
         padding: 8px;
-        background: rgba(255,255,255,0.05);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
         border-radius: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.15);
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
       }
       #scout-floating-panel .scout-setting-row {
         display: flex;
@@ -800,32 +820,44 @@
       }
       #scout-floating-panel .scout-input-group input {
         width: 50px;
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.2);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         border-radius: 6px;
         color: white;
         padding: 4px 6px;
         font-size: 12px;
         text-align: center;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #scout-floating-panel .scout-input-full {
         width: 100%;
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.2);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         border-radius: 6px;
         color: white;
         padding: 4px 8px;
         font-size: 12px;
         box-sizing: border-box;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #scout-floating-panel select {
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.2);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         border-radius: 6px;
         color: white;
         padding: 6px 8px;
         font-size: 12px;
         cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #scout-floating-panel select option {
         background: #1a1a1a;
@@ -834,44 +866,53 @@
       #scout-floating-panel input:focus,
       #scout-floating-panel select:focus {
         outline: none;
-        border-color: #1d9bf0;
+        border-color: rgba(29, 155, 240, 0.5);
+        box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        transform: scale(1.02);
       }
       #scout-floating-panel .scout-btn-primary {
         background: linear-gradient(135deg, #00ba7c, #1d9bf0);
         border: none;
+        border-top: 1px solid rgba(255, 255, 255, 0.3);
         color: white;
         padding: 8px 12px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
         cursor: pointer;
-        transition: transform 0.2s, box-shadow 0.2s;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-shadow: 0 4px 12px -4px rgba(0, 186, 124, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
       #scout-floating-panel .scout-btn-primary:hover {
         transform: scale(1.02);
-        box-shadow: 0 4px 12px rgba(0, 186, 124, 0.4);
+        box-shadow: 0 6px 16px -4px rgba(0, 186, 124, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.25);
       }
       #scout-floating-panel .scout-btn-primary.active {
         background: linear-gradient(135deg, #f4212e, #ff6b35);
+        box-shadow: 0 4px 12px -4px rgba(244, 33, 46, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
       }
       #scout-floating-panel .scout-btn-secondary {
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         color: white;
         padding: 6px 10px;
         border-radius: 16px;
         font-size: 12px;
         cursor: pointer;
-        transition: background 0.2s;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
       #scout-floating-panel .scout-btn-secondary:hover {
-        background: rgba(255, 255, 255, 0.2);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
       }
       #scout-floating-panel.minimized .scout-panel-body {
         display: none;
       }
       #scout-floating-panel.minimized {
         width: auto;
+        border-radius: 20px;
       }
     `;
     document.head.appendChild(style);

@@ -43,7 +43,10 @@
   "host_permissions": [
     "https://twitter.com/*",
     "https://x.com/*",
-    "https://pbs.twimg.com/*"
+    "https://pbs.twimg.com/*",
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://gemini.google.com/*"
   ],
   "content_scripts": [
     {

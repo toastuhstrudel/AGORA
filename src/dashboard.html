@@ -383,17 +383,53 @@
                         </div>
 
                         <div class="composer-body">
-                            <textarea class="composer-textarea" placeholder="What's happening?"></textarea>
-                            <div class="composer-char-count"><span id="char-count">0</span> characters</div>
+                            <textarea class="composer-textarea" id="composer-textarea"
+                                placeholder="What's happening?"></textarea>
+
+                            <div class="composer-toolbar">
+                                <div class="composer-char-count"><span id="char-count">0</span> characters</div>
+                                <button type="button" class="emoji-picker-btn" id="emoji-picker-btn"
+                                    title="Add Emoji">😀</button>
+                            </div>
+
+                            <!-- Emoji Picker Panel -->
+                            <div class="emoji-picker-panel hidden" id="emoji-picker-panel">
+                                <div class="emoji-grid">
+                                    <span class="emoji-item">😀</span><span class="emoji-item">😂</span><span
+                                        class="emoji-item">🤣</span><span class="emoji-item">😊</span><span
+                                        class="emoji-item">😍</span>
+                                    <span class="emoji-item">🥰</span><span class="emoji-item">😘</span><span
+                                        class="emoji-item">😎</span><span class="emoji-item">🤔</span><span
+                                        class="emoji-item">🤯</span>
+                                    <span class="emoji-item">😱</span><span class="emoji-item">😤</span><span
+                                        class="emoji-item">😭</span><span class="emoji-item">🥺</span><span
+                                        class="emoji-item">😴</span>
+                                    <span class="emoji-item">🔥</span><span class="emoji-item">✨</span><span
+                                        class="emoji-item">💯</span><span class="emoji-item">💪</span><span
+                                        class="emoji-item">👀</span>
+                                    <span class="emoji-item">🚀</span><span class="emoji-item">🎉</span><span
+                                        class="emoji-item">❤️</span><span class="emoji-item">💙</span><span
+                                        class="emoji-item">💚</span>
+                                    <span class="emoji-item">👍</span><span class="emoji-item">👎</span><span
+                                        class="emoji-item">👏</span><span class="emoji-item">🙏</span><span
+                                        class="emoji-item">🤝</span>
+                                    <span class="emoji-item">✅</span><span class="emoji-item">❌</span><span
+                                        class="emoji-item">⚠️</span><span class="emoji-item">💡</span><span
+                                        class="emoji-item">📌</span>
+                                    <span class="emoji-item">📈</span><span class="emoji-item">📉</span><span
+                                        class="emoji-item">🎯</span><span class="emoji-item">🏆</span><span
+                                        class="emoji-item">⭐</span>
+                                </div>
+                            </div>
 
                             <!-- Media Upload -->
                             <div class="media-upload-zone" id="media-upload-zone">
                                 <div class="upload-placeholder">
                                     <span class="upload-icon">🖼️</span>
-                                    <span>Drop image or click to upload</span>
-                                    <span class="upload-hint">PNG, JPG, GIF up to 5MB</span>
+                                    <span>Drop media or click to upload</span>
+                                    <span class="upload-hint">Images or Videos up to 100MB</span>
                                 </div>
-                                <input type="file" id="media-input" accept="image/*" hidden>
+                                <input type="file" id="media-input" accept="image/*,video/*" hidden>
                             </div>
 
                             <!-- Schedule Options -->
@@ -418,57 +454,35 @@
                     </div>
                 </div>
 
-                <!-- Upcoming Posts Preview -->
-                <div class="upcoming-posts">
-                    <h3 class="upcoming-header">📋 Upcoming Posts</h3>
-                    <div class="posts-list">
-                        <div class="scheduled-post-card">
-                            <div class="post-time">
-                                <span class="post-date">Jan 17</span>
-                                <span class="post-hour">9:00 AM</span>
-                            </div>
-                            <div class="post-content">
-                                <p>Excited to share our latest update! 🚀 Check out the new features we've been working
-                                    on...
-                                </p>
-                            </div>
-                            <div class="post-actions">
-                                <button class="icon-btn" title="Edit">✏️</button>
-                                <button class="icon-btn danger" title="Delete">🗑️</button>
-                            </div>
-                        </div>
-                        <div class="scheduled-post-card">
-                            <div class="post-time">
-                                <span class="post-date">Jan 17</span>
-                                <span class="post-hour">2:00 PM</span>
-                            </div>
-                            <div class="post-content">
-                                <p>Quick tip: Use keyboard shortcuts to boost your productivity! ⌨️</p>
-                                <div class="post-media-preview">🖼️ 1 image attached</div>
-                            </div>
-                            <div class="post-actions">
-                                <button class="icon-btn" title="Edit">✏️</button>
-                                <button class="icon-btn danger" title="Delete">🗑️</button>
-                            </div>
+                <!-- Calendar Posts Grid -->
+                <div class="calendar-posts-grid">
+                    <!-- Upcoming Posts Preview -->
+                    <div class="upcoming-posts">
+                        <h3 class="upcoming-header">📋 Upcoming Posts</h3>
+                        <div class="posts-list">
+                            <!-- Populated by JS -->
                         </div>
                     </div>
-                </div>
 
-                <!-- Missed Posts Section -->
-                <div class="missed-posts-section" id="missed-posts-section" style="display: none;">
-                    <h3 class="upcoming-header missed-header">⚠️ Missed Posts</h3>
-                    <p class="missed-subtitle">These posts were scheduled but missed because the browser wasn't open.
-                    </p>
-                    <div class="missed-posts-list">
-                        <!-- Populated by JavaScript -->
-                    </div>
-                </div>
+                    <!-- Right Column: Missed & History -->
+                    <div class="history-column">
+                        <!-- Missed Posts Section -->
+                        <div class="missed-posts-section" id="missed-posts-section" style="display: none;">
+                            <h3 class="upcoming-header missed-header">⚠️ Missed Posts</h3>
+                            <p class="missed-subtitle">These posts were scheduled but missed because the browser wasn't
+                                open.</p>
+                            <div class="missed-posts-list">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
 
-                <!-- Post History -->
-                <div class="posted-history">
-                    <h3 class="upcoming-header">📜 Post History</h3>
-                    <div class="history-list">
-                        <!-- Populated by JavaScript -->
+                        <!-- Post History -->
+                        <div class="posted-history">
+                            <h3 class="upcoming-header">📜 Post History / Selected Day</h3>
+                            <div class="history-list">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -480,18 +494,213 @@
                     <p class="section-subtitle">Create engaging content with AI assistance</p>
                 </div>
 
-                <div class="coming-soon-container">
-                    <div class="coming-soon-card">
-                        <span class="coming-soon-icon">🚀</span>
-                        <h3>Coming Soon</h3>
-                        <p>AI-powered content creation tools are on the way. Stay tuned!</p>
+                <!-- Tool Launcher Grid -->
+                <div id="tool-launcher" class="tool-launcher">
+                    <div class="tool-card" data-tool="personality-generator">
+                        <div class="tool-icon">🤖</div>
+                        <div class="tool-info">
+                            <span class="tool-name">AI Personality Generator</span>
+                            <span class="tool-desc">Train on a profile and generate tweets in their voice</span>
+                        </div>
+                    </div>
+                    <div class="tool-card" data-tool="url-to-tweets">
+                        <div class="tool-icon">🔗</div>
+                        <div class="tool-info">
+                            <span class="tool-name">URL → Tweets</span>
+                            <span class="tool-desc">Turn YouTube videos, articles, or any URL into tweets</span>
+                        </div>
+                    </div>
+                    <div class="tool-card coming-soon" data-tool="thread-composer">
+                        <div class="tool-icon">🧵</div>
+                        <div class="tool-info">
+                            <span class="tool-name">Thread Composer</span>
+                            <span class="tool-desc">Create multi-tweet threads with ease</span>
+                        </div>
+                        <span class="coming-soon-badge">Coming Soon</span>
                     </div>
                 </div>
-            </section>
 
-        </main>
+                <!-- Tool Workspace (hidden by default) -->
+                <div id="tool-workspace" class="tool-workspace hidden">
+                    <div class="workspace-header">
+                        <button id="back-to-launcher" class="back-btn">← Back to Tools</button>
+                        <h3 id="active-tool-name">AI Personality Generator</h3>
+                    </div>
+
+                    <!-- URL to Tweets Tool -->
+                    <div id="tool-url-to-tweets" class="tool-content hidden">
+                        <div class="url-tool-layout">
+                            <div class="settings-card">
+                                <div class="card-header">
+                                    <span class="card-title">🔗 Extract Content from URL</span>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="url-input">Paste URL</label>
+                                    <input type="url" id="url-input"
+                                        placeholder="https://youtube.com/watch?v=... or any article URL">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="url-persona-select">Generate in Voice of</label>
+                                    <select id="url-persona-select">
+                                        <option value="">-- Select a Personality --</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="url-output-type">Output Type</label>
+                                    <select id="url-output-type">
+                                        <option value="tweets">3 Tweet Variations</option>
+                                        <option value="thread">Thread (Key Points)</option>
+                                        <option value="summary">Summary Tweet</option>
+                                    </select>
+                                </div>
+
+                                <button id="extract-and-generate-btn" class="btn-primary full-width" disabled>
+                                    <span>✨</span> Extract & Generate
+                                </button>
+
+                                <div id="url-extraction-status" class="extraction-status hidden">
+                                    <div class="status-icon">⏳</div>
+                                    <div class="status-text">Extracting content...</div>
+                                </div>
+                            </div>
+
+                            <!-- URL Generated Results -->
+                            <div id="url-generated-results" class="generated-results hidden">
+                                <h3>Generated Tweets</h3>
+                                <div id="url-generated-cards" class="tweets-grid">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Personality Generator Tool -->
+                    <div id="tool-personality-generator" class="tool-content">
+                        <div class="content-creation-layout">
+                            <!-- Left Column: Personality Manager -->
+                            <div class="creation-column">
+                                <div class="settings-card">
+                                    <div class="card-header">
+                                        <span class="card-title">🤖 AI Personalities</span>
+                                        <button id="refresh-personalities-btn" class="icon-btn"
+                                            title="Refresh list">🔄</button>
+                                    </div>
+
+                                    <!-- Personality List -->
+                                    <div id="personalities-list" class="personalities-list">
+                                        <!-- Populated by JS -->
+                                        <div class="empty-personalities">
+                                            No personalities yet. Create one below!
+                                        </div>
+                                    </div>
+
+                                    <hr class="card-divider">
+
+                                    <!-- Create New Personality -->
+                                    <div class="create-personality-form">
+                                        <h4>Create New Personality</h4>
+                                        <div class="form-group">
+                                            <label for="new-persona-handle">Twitter Handle / Profile URL</label>
+                                            <input type="text" id="new-persona-handle"
+                                                placeholder="@username or x.com/username">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Scan Depth</label>
+                                            <div class="radio-group">
+                                                <label class="radio-label">
+                                                    <input type="radio" name="scan-depth" value="10" checked> 10 Tweets
+                                                </label>
+                                                <label class="radio-label">
+                                                    <input type="radio" name="scan-depth" value="30"> 30 Tweets
+                                                </label>
+                                                <label class="radio-label">
+                                                    <input type="radio" name="scan-depth" value="50"> 50 Tweets
+                                                </label>
+                                                <label class="radio-label">
+                                                    <input type="radio" name="scan-depth" value="100"> 100 Tweets
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <button id="start-scan-btn" class="btn-primary full-width">
+                                            <span>🚀</span> Scan & Train
+                                        </button>
+                                        <div id="scan-progress" class="scan-progress hidden">
+                                            <div class="spinner-small"></div>
+                                            <span id="scan-status-text">Starting scan...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right Column: Tweet Generator -->
+                            <div class="creation-column">
+                                <div class="settings-card">
+                                    <div class="card-header">
+                                        <span class="card-title">📝 Tweet Generator</span>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="generator-persona-select">Select Personality</label>
+                                        <select id="generator-persona-select">
+                                            <option value="">-- Select a Personality --</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="generator-topic">Topic / Context</label>
+                                        <textarea id="generator-topic" rows="3"
+                                            placeholder="What should this tweet be about? E.g., 'Reviewing the new iPhone 18' or 'Just woke up late'"></textarea>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="generator-vibe">Vibe (Optional)</label>
+                                        <select id="generator-vibe">
+                                            <option value="default">Match Personality Default</option>
+                                            <option value="excited">🤩 Extra Excited</option>
+                                            <option value="cynical">😒 Cynical/Sarcastic</option>
+                                            <option value="informative">🧠 Informative</option>
+                                            <option value="shitpost">💩 Shitposting</option>
+                                        </select>
+                                    </div>
+
+                                    <button id="generate-tweets-btn" class="btn-primary full-width" disabled>
+                                        <span>✨</span> Generate Tweets
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Generated Results (Full Width) -->
+                        <div id="generated-results" class="generated-results hidden">
+                            <h3>Generated Content</h3>
+                            <div id="generated-cards-container" class="tweets-grid">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+    </div>
+    </section>
+
+    </main>
     </div>
 
+    <!-- Confirm Modal -->
+    <div id="confirm-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="confirm-title">Confirm Action</h3>
+            <p id="confirm-message">Are you sure?</p>
+            <div class="modal-actions">
+                <button id="confirm-cancel-btn" class="btn-secondary">Cancel</button>
+                <button id="confirm-ok-btn" class="btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
     <script src="dashboard.js"></script>
 </body>
 

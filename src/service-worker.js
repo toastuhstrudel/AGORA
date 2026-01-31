@@ -92,12 +92,51 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: true });
   }
 
+
   // Handle canceling a scheduled post alarm
   if (message.action === 'cancel-post-alarm') {
     const alarmName = `scheduled-post-${message.postId}`;
     chrome.alarms.clear(alarmName);
     console.log(`[TweetAssist] Alarm canceled: ${alarmName}`);
     sendResponse({ success: true });
+  }
+
+  // Handle Profile Scanning (AI Training)
+  if (message.action === 'start-profile-scan') {
+    const handle = message.handle.replace('@', '');
+    const url = `https://x.com/${handle}`;
+
+    chrome.tabs.create({ url: url, active: true }, (tab) => {
+      // Wait for page load
+      const listener = function (tabId, info) {
+        if (tabId === tab.id && info.status === 'complete') {
+          chrome.tabs.onUpdated.removeListener(listener);
+
+          // Small delay for React hydration
+          setTimeout(() => {
+            chrome.tabs.sendMessage(tab.id, {
+              action: 'scrape-user-profile',
+              count: message.count
+            }, (response) => {
+              if (chrome.runtime.lastError) {
+                console.error(chrome.runtime.lastError);
+                sendResponse({ success: false, error: chrome.runtime.lastError.message });
+              } else {
+                // Close the tab to be clean
+                chrome.tabs.remove(tab.id);
+                sendResponse({
+                  success: true,
+                  tweets: response.tweets,
+                  profilePic: response.profilePic
+                });
+              }
+            });
+          }, 3000); // 3s delay to ensure feed loads
+        }
+      };
+      chrome.tabs.onUpdated.addListener(listener);
+    });
+    return true; // Keep channel open for async response
   }
 
   return true;
