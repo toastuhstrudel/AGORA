@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/marcolivierbouch/XReplyGPT#readme",
   "dependencies": {
-    "supabase": "^1.88.0"
+    "supabase": "^1.88.0",
+    "ws": "^8.20.0"
   }
 }

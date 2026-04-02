@@ -38,7 +38,9 @@
     "storage",
     "unlimitedStorage",
     "scripting",
-    "alarms"
+    "alarms",
+    "downloads",
+    "tabs"
   ],
   "host_permissions": [
     "https://twitter.com/*",
@@ -46,7 +48,8 @@
     "https://pbs.twimg.com/*",
     "https://www.youtube.com/*",
     "https://youtube.com/*",
-    "https://gemini.google.com/*"
+    "https://gemini.google.com/*",
+    "https://api.telegram.org/*"
   ],
   "content_scripts": [
     {
@@ -60,6 +63,15 @@
         "src/content-window-exit.js",
         "src/scout-content.js"
       ]
+    },
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "src/gemini-automation.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "action": {

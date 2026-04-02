@@ -46,6 +46,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const toolNames = {
         'personality-generator': 'AI Personality Generator',
         'url-to-tweets': 'URL → Tweets',
+        'gemini-media': 'Gemini Media Generator',
         'thread-composer': 'Thread Composer'
     };
 
@@ -356,14 +357,18 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         } else if (provider === 'gemini') {
             const geminiModels = [
-                { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash' },
-                { id: 'gemini-1.5-flash-latest', name: 'Gemini 1.5 Flash Latest' },
-                { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro' },
-                { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash' }
+                { id: 'gemini-pro-latest', name: 'Gemini Pro Latest (Auto-update)' },
+                { id: 'gemini-flash-latest', name: 'Gemini Flash Latest (Auto-update)' },
+                { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro' },
+                { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash' },
+                { id: 'gemini-3.1-flash-lite-preview', name: 'Gemini 3.1 Flash-Lite' },
+                { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+                { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
+                { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite' }
             ];
 
             chrome.storage.local.get(['gemini-model']).then((res) => {
-                const currentModel = res['gemini-model'] || 'gemini-1.5-flash';
+                const currentModel = res['gemini-model'] || 'gemini-3.1-pro-preview';
                 geminiModels.forEach(m => {
                     const option = document.createElement('option');
                     option.value = m.id;
@@ -394,10 +399,15 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Load saved provider
-    chrome.storage.local.get(['ai-provider', 'open-ai-key', 'gemini-api-key', 'xai-api-key']).then((result) => {
+    chrome.storage.local.get(['ai-provider', 'open-ai-key', 'gemini-api-key', 'xai-api-key', 'gemini-account-index']).then((result) => {
         document.getElementById('api-key').value = result['open-ai-key'] || '';
         document.getElementById('gemini-api-key').value = result['gemini-api-key'] || '';
         document.getElementById('xai-api-key').value = result['xai-api-key'] || '';
+        
+        const accountIndexInput = document.getElementById('gemini-account-index');
+        if (accountIndexInput) {
+            accountIndexInput.value = result['gemini-account-index'] || 0;
+        }
 
         providerSelect.value = result['ai-provider'] || 'gemini';
         updateProviderUI();
@@ -427,6 +437,13 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('xai-api-key').addEventListener('change', (e) => {
         chrome.storage.local.set({ 'xai-api-key': e.target.value });
     });
+
+    const geminiAccountIndex = document.getElementById('gemini-account-index');
+    if (geminiAccountIndex) {
+        geminiAccountIndex.addEventListener('change', (e) => {
+            chrome.storage.local.set({ 'gemini-account-index': parseInt(e.target.value) || 0 });
+        });
+    }
 
     // Validate buttons
     document.getElementById('validate-button').addEventListener('click', () => {
@@ -2803,6 +2820,329 @@ Rules:
         }
     }
 
+    // ============================================
+    // Gemini Media Tool
+    // ============================================
+
+    const promptChainList = document.getElementById('prompt-chain-list');
+    const addChainStepBtn = document.getElementById('add-chain-step-btn');
+    const mediaTypeToggle = document.getElementById('media-type-toggle');
+    const mediaCyclesInput = document.getElementById('gemini-media-cycles');
+    const mediaAutoSaveToggle = document.getElementById('gemini-media-autosave');
+    const launchMediaBtn = document.getElementById('launch-gemini-media-btn');
+    const mediaStatus = document.getElementById('gemini-media-status');
+    const mediaHistoryList = document.getElementById('gemini-media-history-list');
+    const mediaPresetSelect = document.getElementById('gemini-media-preset-select');
+    const saveMediaPresetBtn = document.getElementById('save-media-preset-btn');
+    const deleteMediaPresetBtn = document.getElementById('delete-media-preset-btn');
+    const mediaSaveFolderInput = document.getElementById('gemini-save-folder');
+    const mediaSaveFolderGroup = document.getElementById('gemini-save-folder-group');
+
+    let currentPromptChain = [''];
+
+    // Initialize Gemini Media
+    async function initGeminiMedia() {
+        const result = await chrome.storage.local.get([
+            'gemini-media-current-chain',
+            'gemini-media-type',
+            'gemini-media-cycles',
+            'gemini-media-autosave',
+            'gemini-save-folder'
+        ]);
+
+        if (result['gemini-media-current-chain']) {
+            currentPromptChain = result['gemini-media-current-chain'];
+        }
+        if (result['gemini-media-type'] && mediaTypeToggle) {
+            mediaTypeToggle.value = result['gemini-media-type'];
+        }
+        if (result['gemini-media-cycles'] && mediaCyclesInput) {
+            mediaCyclesInput.value = result['gemini-media-cycles'];
+        }
+        if (result['gemini-media-autosave'] !== undefined && mediaAutoSaveToggle) {
+            mediaAutoSaveToggle.checked = result['gemini-media-autosave'];
+            if (mediaSaveFolderGroup) {
+                mediaSaveFolderGroup.classList.toggle('hidden', !mediaAutoSaveToggle.checked);
+            }
+        }
+        if (result['gemini-save-folder'] && mediaSaveFolderInput) {
+            mediaSaveFolderInput.value = result['gemini-save-folder'];
+        }
+
+        renderPromptChain();
+        renderMediaHistory();
+        populateMediaPresets();
+    }
+
+    function renderPromptChain() {
+        if (!promptChainList) return;
+        promptChainList.innerHTML = '';
+
+        currentPromptChain.forEach((text, index) => {
+            const stepDiv = document.createElement('div');
+            stepDiv.className = 'chain-step-item';
+            stepDiv.innerHTML = `
+                <div class="chain-step-number">${index + 1}</div>
+                <div class="chain-step-content">
+                    <textarea placeholder="Prompt for this step..." spellcheck="false">${text}</textarea>
+                </div>
+                <div class="chain-step-actions">
+                    <button class="step-delete" data-index="${index}" title="Remove Step">×</button>
+                </div>
+            `;
+
+            const textarea = stepDiv.querySelector('textarea');
+            textarea.addEventListener('input', (e) => {
+                currentPromptChain[index] = e.target.value;
+                saveCurrentChain();
+            });
+
+            const removeBtn = stepDiv.querySelector('.step-delete');
+            removeBtn.addEventListener('click', () => {
+                if (currentPromptChain.length > 1) {
+                    currentPromptChain.splice(index, 1);
+                    renderPromptChain();
+                    saveCurrentChain();
+                } else {
+                    currentPromptChain[0] = '';
+                    textarea.value = '';
+                    saveCurrentChain();
+                }
+            });
+
+            promptChainList.appendChild(stepDiv);
+        });
+    }
+
+    function saveCurrentChain() {
+        chrome.storage.local.set({ 'gemini-media-current-chain': currentPromptChain });
+    }
+
+    if (addChainStepBtn) {
+        addChainStepBtn.addEventListener('click', () => {
+            currentPromptChain.push('');
+            renderPromptChain();
+            saveCurrentChain();
+            
+            // Scroll to bottom of list
+            setTimeout(() => {
+                promptChainList.scrollTop = promptChainList.scrollHeight;
+                const textareas = promptChainList.querySelectorAll('textarea');
+                textareas[textareas.length - 1].focus();
+            }, 50);
+        });
+    }
+
+    // Settings Listeners
+    if (mediaTypeToggle) {
+        mediaTypeToggle.addEventListener('change', (e) => {
+            chrome.storage.local.set({ 'gemini-media-type': e.target.value });
+        });
+    }
+    if (mediaCyclesInput) {
+        mediaCyclesInput.addEventListener('input', (e) => {
+            chrome.storage.local.set({ 'gemini-media-cycles': parseInt(e.target.value) || 1 });
+        });
+    }
+    if (mediaAutoSaveToggle) {
+        mediaAutoSaveToggle.addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            chrome.storage.local.set({ 'gemini-media-autosave': isChecked });
+            if (mediaSaveFolderGroup) {
+                mediaSaveFolderGroup.classList.toggle('hidden', !isChecked);
+            }
+        });
+    }
+    if (mediaSaveFolderInput) {
+        mediaSaveFolderInput.addEventListener('input', (e) => {
+            chrome.storage.local.set({ 'gemini-save-folder': e.target.value.trim() });
+        });
+    }
+
+    // Presets
+    async function populateMediaPresets() {
+        if (!mediaPresetSelect) return;
+        const result = await chrome.storage.local.get(['gemini-media-presets']);
+        const presets = result['gemini-media-presets'] || [];
+        
+        // Preserve the currently selected ID if it still exists
+        const currentVal = mediaPresetSelect.value;
+        
+        mediaPresetSelect.innerHTML = `
+            <option value="custom">Custom Chain</option>
+            <option disabled>──────────</option>
+        `;
+        
+        presets.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.id || p.name; // Fallback to name for legacy presets
+            const stepCount = p.steps ? p.steps.length : 0;
+            opt.textContent = `${p.name} (${stepCount} steps)`;
+            mediaPresetSelect.appendChild(opt);
+        });
+
+        // Re-select if it was a valid ID or name
+        if (presets.some(p => (p.id || p.name) === currentVal)) {
+            mediaPresetSelect.value = currentVal;
+        } else if (currentVal === 'custom') {
+            mediaPresetSelect.value = 'custom';
+        }
+    }
+
+    if (mediaPresetSelect) {
+        mediaPresetSelect.addEventListener('change', async (e) => {
+            const presetId = e.target.value;
+            if (!presetId) return;
+
+            const result = await chrome.storage.local.get(['gemini-media-presets']);
+            const presets = result['gemini-media-presets'] || [];
+            const selected = presets.find(p => (p.id === presetId || p.name === presetId));
+
+            if (selected) {
+                currentPromptChain = selected.steps.map(s => s.prompt || '');
+                renderPromptChain();
+                saveCurrentChain();
+                showToast(`Loaded preset: ${selected.name}`, 'success');
+            }
+        });
+    }
+
+    if (saveMediaPresetBtn) {
+        saveMediaPresetBtn.addEventListener('click', async () => {
+            const name = prompt('Enter a name for this preset:');
+            if (!name) return;
+
+            const result = await chrome.storage.local.get(['gemini-media-presets']);
+            const presets = result['gemini-media-presets'] || [];
+            
+            presets.push({
+                id: 'preset-' + Date.now(),
+                name: name,
+                steps: currentPromptChain.map(p => ({ prompt: p }))
+            });
+
+            await chrome.storage.local.set({ 'gemini-media-presets': presets });
+            populateMediaPresets();
+            showToast(`Preset "${name}" saved!`, 'success');
+        });
+    }
+
+    if (deleteMediaPresetBtn) {
+        deleteMediaPresetBtn.addEventListener('click', async () => {
+            const presetId = mediaPresetSelect.value;
+            if (!presetId) {
+                showToast('Please select a preset to delete', 'info');
+                return;
+            }
+
+            if (confirm('Are you sure you want to delete this preset?')) {
+                const result = await chrome.storage.local.get(['gemini-media-presets']);
+                let presets = result['gemini-media-presets'] || [];
+                presets = presets.filter(p => (p.id !== presetId && p.name !== presetId));
+                
+                await chrome.storage.local.set({ 'gemini-media-presets': presets });
+                mediaPresetSelect.value = 'custom';
+                populateMediaPresets();
+                showToast('Preset deleted', 'success');
+            }
+        });
+    }
+
+    // Launch
+    if (launchMediaBtn) {
+        launchMediaBtn.addEventListener('click', async () => {
+            const prompts = currentPromptChain.filter(p => p.trim().length > 0);
+            if (prompts.length === 0) {
+                showToast('Please enter at least one prompt step.', 'error');
+                return;
+            }
+
+            launchMediaBtn.disabled = true;
+            launchMediaBtn.innerHTML = '<span>🚀</span> Starting...';
+            if (mediaStatus) mediaStatus.textContent = 'Preparing job...';
+
+            try {
+                const response = await chrome.runtime.sendMessage({
+                    action: 'start-gemini-job',
+                    prompts: prompts,
+                    cycles: parseInt(mediaCyclesInput?.value || '1'),
+                    mediaType: mediaTypeToggle?.value || 'image',
+                    autoSave: mediaAutoSaveToggle?.checked !== false,
+                    saveFolder: mediaSaveFolderInput?.value || 'TweetAssist/Gemini/Manual'
+                });
+
+                if (response.success) {
+                    showToast('Gemini job launched successfully!', 'success');
+                    if (mediaStatus) mediaStatus.textContent = 'Session active in background...';
+                    renderMediaHistory();
+                } else {
+                    throw new Error(response.error || 'Failed to start job');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Launch failed: ' + err.message, 'error');
+                if (mediaStatus) mediaStatus.textContent = 'Error: ' + err.message;
+            } finally {
+                setTimeout(() => {
+                    launchMediaBtn.disabled = false;
+                    launchMediaBtn.innerHTML = '<span>🚀</span> Launch & Generate';
+                }, 2000);
+            }
+        });
+    }
+
+    async function renderMediaHistory() {
+        if (!mediaHistoryList) return;
+        const result = await chrome.storage.local.get(['gemini-media-history']);
+        const history = result['gemini-media-history'] || [];
+
+        if (history.length === 0) {
+            mediaHistoryList.innerHTML = '<div class="empty-history">No past generations found</div>';
+            return;
+        }
+
+        mediaHistoryList.innerHTML = history.map(item => {
+            const date = new Date(item.createdAt).toLocaleString();
+            const promptPreview = item.prompt ? item.prompt.substring(0, 60) + (item.prompt.length > 60 ? '...' : '') : 'No prompt';
+            const statusBadge = item.chatUrl ? `<a href="${item.chatUrl}" target="_blank" class="history-link">View Thread 🔗</a>` : '<span class="history-status">In Progress...</span>';
+            const agentBadge = item.agentTriggered ? '<span class="agent-badge">🤖 Agent</span>' : '';
+
+            return `
+                <div class="history-item">
+                    <div class="history-main">
+                        <div class="history-date">${date} ${agentBadge}</div>
+                        <div class="history-prompt">${escapeHtml(promptPreview)}</div>
+                    </div>
+                    <div class="history-info">
+                        <span class="history-meta">${item.mediaType || 'image'} • ${item.totalSteps || 1} steps</span>
+                        ${statusBadge}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Initialize the tool
+    initGeminiMedia();
+
+    // Listen for storage changes to update history/status
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes['gemini-media-history']) {
+            renderMediaHistory();
+        }
+        if (area === 'local' && (changes['gemini-media-presets'])) {
+            populateMediaPresets();
+        }
+        if (area === 'local' && changes['gemini-media-pending']) {
+            const newVal = changes['gemini-media-pending'].newValue;
+            if (newVal && mediaStatus) {
+                mediaStatus.textContent = `Progress: Step ${newVal.currentIndex + 1} of ${newVal.totalSteps}...`;
+            } else if (!newVal && mediaStatus) {
+                mediaStatus.textContent = 'Idle';
+            }
+        }
+    });
+
     async function deleteUrlDraft(id) {
         const result = await chrome.storage.local.get(['url-tool-drafts']);
         let drafts = result['url-tool-drafts'] || [];
@@ -2977,6 +3317,135 @@ Rules:
                 extractAndGenerateBtn.disabled = false;
                 extractAndGenerateBtn.innerHTML = '<span>✨</span> Extract & Generate';
             }
+        });
+    }
+
+    // Agent Status Handler
+    function updateAgentStatusUI(status) {
+        const badge = document.getElementById('agent-status-badge');
+        if (!badge) return;
+        
+        badge.className = `status-badge ${status}`;
+        const text = badge.querySelector('.status-text');
+        if (text) {
+            text.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+        }
+    }
+
+    // Initial Status
+    chrome.runtime.sendMessage({ action: 'get-agent-status' }, (response) => {
+        if (response && response.status) {
+            updateAgentStatusUI(response.status);
+        }
+    });
+
+    // Listen for status updates
+    chrome.runtime.onMessage.addListener((message) => {
+        if (message.action === 'agent-status-updated') {
+            updateAgentStatusUI(message.status);
+        }
+    });
+
+    // ============================================
+    // Telegram Notifications & Agent Integration
+    // ============================================
+    chrome.storage.local.get(['telegram-bot-token', 'telegram-chat-id', 'agent-websocket-url', 'agent-gateway-token'], (result) => {
+        const tgToken = document.getElementById('telegram-bot-token');
+        const tgChat = document.getElementById('telegram-chat-id');
+        const agentUrl = document.getElementById('agent-websocket-url-dash');
+        const agentToken = document.getElementById('agent-gateway-token-dash');
+
+        if (tgToken && result['telegram-bot-token']) tgToken.value = result['telegram-bot-token'];
+        if (tgChat && result['telegram-chat-id']) tgChat.value = result['telegram-chat-id'];
+        if (agentUrl && result['agent-websocket-url']) agentUrl.value = result['agent-websocket-url'];
+        if (agentToken && result['agent-gateway-token']) agentToken.value = result['agent-gateway-token'];
+    });
+
+    const tgToken = document.getElementById('telegram-bot-token');
+    if (tgToken) {
+        tgToken.addEventListener('change', function(e) {
+            chrome.storage.local.set({'telegram-bot-token': e.target.value.trim()});
+        });
+    }
+
+    const tgChat = document.getElementById('telegram-chat-id');
+    if (tgChat) {
+        tgChat.addEventListener('change', function(e) {
+            chrome.storage.local.set({'telegram-chat-id': e.target.value.trim()});
+        });
+    }
+
+    const agentUrlDash = document.getElementById('agent-websocket-url-dash');
+    if (agentUrlDash) {
+        agentUrlDash.addEventListener('input', function(e) {
+            chrome.storage.local.set({'agent-websocket-url': e.target.value.trim()});
+        });
+    }
+
+    const agentTokenDash = document.getElementById('agent-gateway-token-dash');
+    if (agentTokenDash) {
+        agentTokenDash.addEventListener('input', function(e) {
+            chrome.storage.local.set({'agent-gateway-token': e.target.value.trim()});
+        });
+    }
+
+    const validateAgentDashBtn = document.getElementById('validate-agent-btn-dash');
+    if (validateAgentDashBtn) {
+        validateAgentDashBtn.addEventListener('click', () => {
+            validateAgentDashBtn.textContent = '...';
+            validateAgentDashBtn.disabled = true;
+            
+            chrome.runtime.sendMessage({ action: 'reconnect-agent' }, (response) => {
+                setTimeout(() => {
+                    validateAgentDashBtn.textContent = 'Validate';
+                    validateAgentDashBtn.disabled = false;
+                }, 2000);
+            });
+        });
+    }
+
+    const testTelegramBtn = document.getElementById('test-telegram-btn');
+    if (testTelegramBtn) {
+        testTelegramBtn.addEventListener('click', async function() {
+            const token = document.getElementById('telegram-bot-token').value.trim();
+            const chatId = document.getElementById('telegram-chat-id').value.trim();
+            
+            if(!token || !chatId) {
+                showToast('Please enter both Bot Token and Chat ID.', 'error');
+                return;
+            }
+
+            testTelegramBtn.textContent = 'Sending...';
+            testTelegramBtn.disabled = true;
+
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        text: '✅ TweetAssist Telegram notifications are successfully configured!'
+                    })
+                });
+                const data = await res.json();
+                if(data.ok) {
+                    testTelegramBtn.textContent = 'Success!';
+                    testTelegramBtn.style.backgroundColor = 'var(--success-color)';
+                    showToast('Test message sent to Telegram', 'success');
+                } else {
+                    throw new Error(data.description || 'Unknown error');
+                }
+            } catch(err) {
+                console.error('Telegram error:', err);
+                showToast('Failed to send message: ' + err.message, 'error');
+                testTelegramBtn.textContent = 'Test';
+            }
+
+            setTimeout(() => {
+                testTelegramBtn.textContent = 'Test';
+                testTelegramBtn.disabled = false;
+                testTelegramBtn.style.backgroundColor = '';
+            }, 3000);
         });
     }
 

@@ -859,9 +859,14 @@
         cursor: pointer;
         transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
+      #scout-floating-panel select optgroup,
       #scout-floating-panel select option {
         background: #1a1a1a;
         color: white;
+      }
+      #scout-floating-panel select optgroup {
+        font-weight: bold;
+        color: #8b98a5;
       }
       #scout-floating-panel input:focus,
       #scout-floating-panel select:focus {
@@ -972,19 +977,19 @@
     const promptSelect = document.getElementById('scout-prompt-select');
 
     // Load saved prompts into dropdown
-    chrome.storage.local.get(['saved-prompts', 'selected-prompt-id']).then((result) => {
+    // Load saved prompts AND personalities into dropdown
+    chrome.storage.local.get(['saved-prompts', 'selected-prompt-id', 'ai-personalities']).then((result) => {
       const prompts = result['saved-prompts'] || [];
+      const personalities = result['ai-personalities'] || [];
       const selectedId = result['selected-prompt-id'];
 
       // Clear and rebuild dropdown
       promptSelect.innerHTML = '';
 
-      if (prompts.length === 0) {
-        const option = document.createElement('option');
-        option.value = '';
-        option.textContent = 'No prompts saved';
-        promptSelect.appendChild(option);
-      } else {
+      // Saved Prompts Group
+      if (prompts.length > 0) {
+        const group = document.createElement('optgroup');
+        group.label = "Saved Prompts";
         prompts.forEach((prompt, index) => {
           const option = document.createElement('option');
           option.value = index;
@@ -992,22 +997,72 @@
           if (index.toString() === selectedId?.toString()) {
             option.selected = true;
           }
-          promptSelect.appendChild(option);
+          group.appendChild(option);
         });
+        promptSelect.appendChild(group);
+      } else if (personalities.length === 0) {
+        // Only show "No prompts" if NEITHER exist
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'No prompts saved';
+        promptSelect.appendChild(option);
+      }
+
+      // Personalities Group
+      if (personalities.length > 0) {
+        const group = document.createElement('optgroup');
+        group.label = "Trained Personalities";
+        personalities.forEach(p => {
+          const option = document.createElement('option');
+          option.value = `persona_${p.id}`;
+          option.textContent = `👤 ${p.handle}`;
+          if (`persona_${p.id}` === selectedId) {
+            option.selected = true;
+          }
+          group.appendChild(option);
+        });
+        promptSelect.appendChild(group);
       }
     });
 
     // Save selection on change
     promptSelect.addEventListener('change', () => {
-      const selectedIndex = promptSelect.value;
+      const selectedValue = promptSelect.value;
+
+      // Handle Personalities
+      if (selectedValue.startsWith('persona_')) {
+        const personaId = selectedValue.replace('persona_', '');
+        chrome.storage.local.get(['ai-personalities']).then((result) => {
+          const personalities = result['ai-personalities'] || [];
+          const p = personalities.find(x => x.id === personaId);
+          if (p) {
+            const generatedPrompt = `You are a ghostwriter.
+Role/Bio: ${p.bio || 'None'}
+
+Style Examples (Do not copy, just match vibe):
+${(p.tweets || []).slice(0, 5).join('\n---\n')}
+
+Task: Reply to the user's tweet. Keep it short, no hashtags. Match the persona's tone above.`;
+
+            chrome.storage.local.set({
+              'selected-prompt-id': selectedValue,
+              'gpt-query': generatedPrompt
+            });
+            console.log('[Scout] Switched to persona:', p.handle);
+          }
+        });
+        return;
+      }
+
+      // Handle Saved Prompts
       chrome.storage.local.get(['saved-prompts']).then((result) => {
         const prompts = result['saved-prompts'] || [];
-        if (prompts[selectedIndex]) {
+        if (prompts[selectedValue]) {
           chrome.storage.local.set({
-            'selected-prompt-id': selectedIndex,
-            'gpt-query': prompts[selectedIndex].content
+            'selected-prompt-id': selectedValue,
+            'gpt-query': prompts[selectedValue].content
           });
-          console.log('[Scout] Prompt switched to:', prompts[selectedIndex].name);
+          console.log('[Scout] Prompt switched to:', prompts[selectedValue].name);
         }
       });
     });

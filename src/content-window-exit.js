@@ -62,41 +62,138 @@ function waitForElementRemoval(selector) {
   });
 }
 
-async function waitForElementsBeforeQuit() {
-  console.log("page is fully loaded");
-  await waitForElement('[data-testid="mask"]')
-  console.log("element found");
-  await waitForElementRemoval('[data-testid="mask"]')
-  console.log("element removed");
+// Wait for the "Your post was sent" toast to appear, then close the tab
+async function waitForPostSuccessAndClose() {
+  console.log("[TweetAssist] Waiting for post success toast...");
 
-  // Signal Scout to resume scouting after the page refreshes
-  // Extract the tweet ID from the URL (in_reply_to parameter)
-  const urlParams = new URLSearchParams(window.location.search);
-  const repliedToId = urlParams.get('in_reply_to');
+  // Wait up to 120 seconds for the success toast (video uploads can take a while)
+  const maxWaitMs = 120000;
+  const startTime = Date.now();
+  let lastLogTime = Date.now();
 
-  if (repliedToId) {
-    console.log("[TweetAssist] Reply sent to tweet:", repliedToId);
+  return new Promise((resolve) => {
+    const checkInterval = setInterval(() => {
+      // Look for the success toast
+      const toasts = document.querySelectorAll('[data-testid="toast"]');
+      for (const toast of toasts) {
+        const textContent = toast.innerText || "";
+        if (textContent.includes("Your post was sent") || textContent.includes("View") || (textContent.toLowerCase().includes("sent") && textContent.toLowerCase().includes("post"))) {
+          console.log("[TweetAssist] Post success toast detected!");
+          clearInterval(checkInterval);
 
-    // Mark this tweet as replied in storage
-    chrome.storage.local.get(['scout-replied-tweets']).then((result) => {
-      const storedIds = result['scout-replied-tweets'] || [];
-      if (!storedIds.includes(repliedToId)) {
-        storedIds.push(repliedToId);
-        if (storedIds.length > 100) storedIds.shift();
-        chrome.storage.local.set({ 'scout-replied-tweets': storedIds });
+          // Extract the tweet ID from the toast's "View" link if present
+          const viewLink = toast.querySelector('a[href*="/status/"]');
+          if (viewLink) {
+            const href = viewLink.getAttribute('href');
+            const match = href.match(/\/status\/(\d+)/);
+            if (match && match[1]) {
+              const repliedToId = match[1];
+              console.log("[TweetAssist] New post ID from toast:", repliedToId);
+
+              // Mark this tweet as replied in storage (for Scout)
+              chrome.storage.local.get(['scout-replied-tweets']).then((result) => {
+                const storedIds = result['scout-replied-tweets'] || [];
+                if (!storedIds.includes(repliedToId)) {
+                  storedIds.push(repliedToId);
+                  if (storedIds.length > 100) storedIds.shift();
+                  chrome.storage.local.set({ 'scout-replied-tweets': storedIds });
+                }
+
+                // Increment Daily Post Stats
+                incrementDailyPostStats();
+
+              });
+
+              // Set flag to resume scouting when the main page reloads
+              chrome.storage.local.set({ 'scout-resume-scouting': true });
+            }
+          }
+
+          // Small delay to ensure toast is fully visible, then conditionally close
+          setTimeout(() => {
+            // Check if this tab is the specific one opened for a scheduled post
+            chrome.runtime.sendMessage({ action: 'get-current-tab-id' }, (response) => {
+              const currentTabId = response ? response.tabId : null;
+
+              chrome.storage.local.get(['automatic-window-close', 'active-compose-tab-id']).then((res) => {
+                const activeComposeTabId = res['active-compose-tab-id'];
+                const currentUrl = window.location.href;
+
+                // Robust verification: Matches ID OR matches specific intent/compose URLs
+                const isScheduledPostTab = (currentTabId && activeComposeTabId && currentTabId === activeComposeTabId) ||
+                  currentUrl.includes('/intent/tweet') ||
+                  currentUrl.includes('/compose/tweet') ||
+                  currentUrl.includes('/compose/post');
+
+                if (!isScheduledPostTab) {
+                  console.log("[TweetAssist] Regular feed/reply tab — not closing. Scout can continue scanning.");
+                  resolve(true);
+                  return;
+                }
+
+                // Default to true if undefined
+                const shouldClose = res['automatic-window-close'] !== false;
+
+                if (shouldClose) {
+                  console.log("[TweetAssist] Closing scheduled post tab after successful post.");
+                  // Clear the active ID since we're closing it
+                  if (activeComposeTabId === currentTabId) {
+                    chrome.storage.local.remove(['active-compose-tab-id']);
+                  }
+                  chrome.runtime.sendMessage({ action: 'close-tab' });
+                } else {
+                  console.log("[TweetAssist] Auto-close disabled. Keeping tab open.");
+                }
+                resolve(true);
+              });
+            });
+          }, 500);
+          return;
+        }
       }
-    });
 
-    // Set flag to resume scouting when the main page reloads
-    chrome.storage.local.set({ 'scout-resume-scouting': true });
-    console.log("[TweetAssist] Scout resume flag set");
-  }
+      // Log progress every 15 seconds
+      if (Date.now() - lastLogTime > 15000) {
+        console.log(`[TweetAssist] Still waiting for post success... (${Math.round((Date.now() - startTime) / 1000)}s elapsed)`);
+        lastLogTime = Date.now();
+      }
 
-  window.close();
+      // Timeout check
+      if (Date.now() - startTime > maxWaitMs) {
+        console.log("[TweetAssist] Timed out waiting for post success toast. Tab will remain open.");
+        clearInterval(checkInterval);
+        resolve(false);
+      }
+    }, 500);
+  });
 }
 
+// Function to increment daily POST stats (separate from replies)
+function incrementDailyPostStats() {
+  chrome.storage.local.get(['daily-post-stats', 'stats-reset-hour']).then((res) => {
+    const resetHour = res['stats-reset-hour'] || 0;
 
-async function performAutoSend() {
+    const now = new Date();
+    if (now.getHours() < resetHour) {
+      now.setDate(now.getDate() - 1);
+    }
+    const logicDateKey = `${now.toDateString()}_${resetHour}`;
+
+    let stats = res['daily-post-stats'] || { date: logicDateKey, count: 0 };
+
+    if (stats.date !== logicDateKey) {
+      stats = { date: logicDateKey, count: 1 };
+    } else {
+      stats.count = (stats.count || 0) + 1;
+    }
+
+    chrome.storage.local.set({ 'daily-post-stats': stats });
+    console.log("[TweetAssist] Daily Post Stats incremented. New count:", stats.count);
+  });
+}
+
+// Auto-Send Logic
+async function attemptAutoSend() {
   console.log("Auto-Send: Starting...");
   // Wait specifically for the button
   const btn = await waitForElement('[data-testid="tweetButton"]');
@@ -121,54 +218,12 @@ async function performAutoSend() {
 }
 
 chrome.storage.local.get(['automatic-window-close', 'auto-send']).then((result) => {
-  if (result['automatic-window-close'] == undefined) {
-    result['automatic-window-close'] = true;
-  }
-
-  // Function to increment stats
-  const incrementStats = () => {
-    chrome.storage.local.get(['daily-stats', 'stats-reset-hour']).then((res) => {
-      const resetHour = res['stats-reset-hour'] || 0;
-
-      const now = new Date();
-      if (now.getHours() < resetHour) {
-        now.setDate(now.getDate() - 1);
-      }
-      const logicDateKey = `${now.toDateString()}_${resetHour}`;
-
-      let stats = res['daily-stats'] || { date: logicDateKey, count: 0 };
-
-      if (stats.date !== logicDateKey) {
-        stats = { date: logicDateKey, count: 1 };
-      } else {
-        stats.count = (stats.count || 0) + 1;
-      }
-
-      chrome.storage.local.set({ 'daily-stats': stats });
-      console.log("Stats incremented on send.");
-    });
-  };
-
-  // Attach listener for MANUAL clicks only (when auto-send is off)
-  // When auto-send is on, content.js handles the increment directly
-  if (!result['auto-send']) {
-    waitForElement('[data-testid="tweetButton"]').then((btn) => {
-      btn.addEventListener('click', incrementStats);
-      console.log('[TweetAssist] Manual send click listener attached');
-    });
-  }
-
   // Handle Auto-Send
   if (result['auto-send']) {
-    performAutoSend().then(() => {
-      // Stats are incremented by content.js when auto-send clicks the button
-    });
+    attemptAutoSend();
   }
 
-  // Handle Close
-  if (result['automatic-window-close']) {
-    console.log('before event');
-    waitForElementsBeforeQuit();
-  }
+  // ALWAYS watch for post success (to track stats), but conditionally close window inside the function
+  // We call this regardless of auto-send setting, so manual posts in this window are also tracked.
+  waitForPostSuccessAndClose();
 });
-

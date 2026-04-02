@@ -154,7 +154,7 @@ function loadAndPopulateModels() {
             .then(data => {
                 if (data.models) {
                     chrome.storage.local.get(['gemini-model']).then((res) => {
-                        const currentModel = res['gemini-model'] || 'gemini-1.5-flash';
+                        const currentModel = res['gemini-model'] || 'gemini-3.1-pro-preview';
 
                         const validModels = data.models.filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes('generateContent'));
                         const userFriendlyModels = validModels.filter(m => {
@@ -178,10 +178,14 @@ function loadAndPopulateModels() {
 
                         // Force add specific versions
                         const fallbacks = [
-                            { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Generic)' },
-                            { id: 'gemini-1.5-flash-latest', name: 'Gemini 1.5 Flash-Latest' },
-                            { id: 'gemini-1.5-flash-001', name: 'Gemini 1.5 Flash-001' },
-                            { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro' },
+                            { id: 'gemini-pro-latest', name: 'Gemini Pro Latest (Auto-update)' },
+                            { id: 'gemini-flash-latest', name: 'Gemini Flash Latest (Auto-update)' },
+                            { id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro' },
+                            { id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash' },
+                            { id: 'gemini-3.1-flash-lite-preview', name: 'Gemini 3.1 Flash-Lite' },
+                            { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
+                            { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
+                            { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite' }
                         ];
 
                         fallbacks.forEach(fb => {
@@ -290,7 +294,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    chrome.storage.local.get(['ai-provider', 'open-ai-key', 'gemini-api-key', 'xai-api-key']).then((result) => {
+    chrome.storage.local.get(['ai-provider', 'open-ai-key', 'gemini-api-key', 'xai-api-key', 'gemini-account-index']).then((result) => {
         if (result['open-ai-key'] !== undefined) {
             document.getElementById('api-key').value = result['open-ai-key'];
         }
@@ -299,6 +303,11 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (result['xai-api-key'] !== undefined) {
             document.getElementById('xai-api-key').value = result['xai-api-key'];
+        }
+        
+        if (result['gemini-account-index'] !== undefined) {
+            const indexInput = document.getElementById('gemini-account-index');
+            if(indexInput) indexInput.value = result['gemini-account-index'];
         }
 
         const provider = result['ai-provider'] || 'gemini';
@@ -315,9 +324,16 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('gemini-api-key').addEventListener('change', function () {
-        // Just auto-save on change? original code didn't save locally on change event, only validate did.
-        // But validate does save. We can leave it as is.
+        // Just auto-save on change
+        chrome.storage.local.set({ 'gemini-api-key': this.value.trim() });
     });
+
+    const accountIndex = document.getElementById('gemini-account-index');
+    if (accountIndex) {
+        accountIndex.addEventListener('change', function() {
+            chrome.storage.local.set({ 'gemini-account-index': parseInt(this.value) || 0 });
+        });
+    }
 
     document.getElementById('validate-button').addEventListener('click', validateApiKey);
     document.getElementById('validate-gemini-button').addEventListener('click', validateGeminiApiKey);
@@ -369,5 +385,135 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('xai-api-key').setAttribute('type', 'password');
         }
     });
+
+    // ============================================
+    // Telegram Notifications & Agent Integration
+    // ============================================
+    chrome.storage.local.get(['telegram-bot-token', 'telegram-chat-id', 'agent-websocket-url', 'agent-gateway-token'], (result) => {
+        if (result['telegram-bot-token']) document.getElementById('telegram-bot-token').value = result['telegram-bot-token'];
+        if (result['telegram-chat-id']) document.getElementById('telegram-chat-id').value = result['telegram-chat-id'];
+        if (result['agent-websocket-url']) {
+            const agentUrlInput = document.getElementById('agent-websocket-url');
+            if (agentUrlInput) agentUrlInput.value = result['agent-websocket-url'];
+        }
+        if (result['agent-gateway-token']) {
+            const agentTokenInput = document.getElementById('agent-gateway-token');
+            if (agentTokenInput) agentTokenInput.value = result['agent-gateway-token'];
+        }
+    });
+
+    const telegramBotToken = document.getElementById('telegram-bot-token');
+    if (telegramBotToken) {
+        telegramBotToken.addEventListener('change', function(e) {
+            chrome.storage.local.set({'telegram-bot-token': e.target.value.trim()});
+        });
+    }
+
+    const telegramChatId = document.getElementById('telegram-chat-id');
+    if (telegramChatId) {
+        telegramChatId.addEventListener('change', function(e) {
+            chrome.storage.local.set({'telegram-chat-id': e.target.value.trim()});
+        });
+    }
+
+    const agentUrlInput = document.getElementById('agent-websocket-url');
+    if (agentUrlInput) {
+        agentUrlInput.addEventListener('input', function(e) {
+            chrome.storage.local.set({'agent-websocket-url': e.target.value.trim()});
+        });
+    }
+
+    const agentTokenInput = document.getElementById('agent-gateway-token');
+    if (agentTokenInput) {
+        agentTokenInput.addEventListener('input', function(e) {
+            chrome.storage.local.set({'agent-gateway-token': e.target.value.trim()});
+        });
+    }
+
+    // Agent Status Handler (Settings)
+    function updateAgentStatusUI(status) {
+        const badge = document.getElementById('agent-status-badge');
+        if (!badge) return;
+        
+        badge.className = `status-badge ${status}`;
+        const text = badge.querySelector('.status-text');
+        if (text) {
+            text.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+        }
+    }
+
+    // Initial Status Request
+    chrome.runtime.sendMessage({ action: 'get-agent-status' }, (response) => {
+        if (response && response.status) {
+            updateAgentStatusUI(response.status);
+        }
+    });
+
+    const validateAgentBtn = document.getElementById('validate-agent-btn');
+    if (validateAgentBtn) {
+        validateAgentBtn.addEventListener('click', () => {
+            validateAgentBtn.textContent = 'Reconnecting...';
+            validateAgentBtn.disabled = true;
+            
+            chrome.runtime.sendMessage({ action: 'reconnect-agent' }, (response) => {
+                setTimeout(() => {
+                    validateAgentBtn.textContent = 'Validate';
+                    validateAgentBtn.disabled = false;
+                }, 2000);
+            });
+        });
+    }
+
+    // Listen for real-time status updates from the service worker
+    chrome.runtime.onMessage.addListener((message) => {
+        if (message.action === 'agent-status-updated') {
+            updateAgentStatusUI(message.status);
+        }
+    });
+
+    const testTelegramBtn = document.getElementById('test-telegram-btn');
+    if (testTelegramBtn) {
+        testTelegramBtn.addEventListener('click', async function() {
+            const token = document.getElementById('telegram-bot-token').value.trim();
+            const chatId = document.getElementById('telegram-chat-id').value.trim();
+            const btn = document.getElementById('test-telegram-btn');
+            
+            if(!token || !chatId) {
+                alert('Please enter both Bot Token and Chat ID.');
+                return;
+            }
+
+            btn.textContent = 'Sending...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        text: '✅ TweetAssist Telegram notifications are successfully configured!'
+                    })
+                });
+                const data = await res.json();
+                if(data.ok) {
+                    btn.textContent = 'Success!';
+                    btn.style.backgroundColor = '#10b981';
+                } else {
+                    throw new Error(data.description || 'Unknown error');
+                }
+            } catch(err) {
+                console.error('Telegram error:', err);
+                alert('Failed to send message: ' + err.message);
+                btn.textContent = 'Test';
+            }
+
+            setTimeout(() => {
+                btn.textContent = 'Test';
+                btn.disabled = false;
+                btn.style.backgroundColor = '';
+            }, 3000);
+        });
+    }
 
 });

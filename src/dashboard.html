@@ -48,6 +48,10 @@
                 <!-- Stats Card -->
                 <div class="sidebar-card stats-card">
                     <div class="stat-item">
+                        <span class="stat-value" id="posts-today">0</span>
+                        <span class="stat-label">Posts Today</span>
+                    </div>
+                    <div class="stat-item">
                         <span class="stat-value" id="replies-today">0</span>
                         <span class="stat-label">Replies Today</span>
                     </div>
@@ -67,6 +71,16 @@
                         <option value="openai">OpenAI</option>
                         <option value="xai">xAI (Grok)</option>
                     </select>
+                </div>
+                <!-- Agent Status Indicator -->
+                <div class="sidebar-card agent-status-card">
+                    <div class="card-header">
+                        <span class="card-title">Agent Status</span>
+                    </div>
+                    <div id="agent-status-badge" class="status-badge disconnected">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Disconnected</span>
+                    </div>
                 </div>
 
                 <!-- System Prompt Section -->
@@ -192,6 +206,13 @@
                                     <input type="checkbox" id="show-gemini-api-key">
                                     <span class="toggle-label">Show API Key</span>
                                 </label>
+
+                                <!-- Google Account Index for Gemini -->
+                                <div style="margin-top: 15px;">
+                                    <label for="gemini-account-index" style="font-size: 0.9em;">Google Account Index</label>
+                                    <p class="form-hint" style="margin-top: 4px; line-height: 1.3;">If your Pro plan is on a different Google account (e.g., /u/1/), enter its index here.</p>
+                                    <input type="number" id="gemini-account-index" min="0" max="9" placeholder="0" class="full-width-input" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 6px 10px; color: #fff; margin-top: 4px;">
+                                </div>
                             </div>
                         </div>
 
@@ -227,6 +248,148 @@
                             <p class="form-hint">Hour when your "day" restarts. Example: 17 = 5:00 PM</p>
                             <input type="number" id="reset-hour" min="0" max="23" placeholder="0">
                         </div>
+                    </div>
+
+                    <!-- Telegram Notifications -->
+                    <div class="settings-card" style="position: relative;">
+                        <style>
+                            .info-bubble {
+                                display: inline-flex;
+                                align-items: center;
+                                justify-content: center;
+                                width: 16px;
+                                height: 16px;
+                                border-radius: 50%;
+                                background: rgba(255, 255, 255, 0.1);
+                                color: var(--text-muted);
+                                font-size: 11px;
+                                font-weight: bold;
+                                font-style: italic;
+                                font-family: sans-serif;
+                                cursor: help;
+                                margin-left: 6px;
+                                position: relative;
+                                border: 1px solid rgba(255, 255, 255, 0.2);
+                                transition: all 0.2s;
+                            }
+                            .info-bubble:hover {
+                                background: #1d9bf0;
+                                color: #fff;
+                                border-color: #1d9bf0;
+                            }
+                            .info-bubble .tooltip-content {
+                                visibility: hidden;
+                                opacity: 0;
+                                width: 280px;
+                                background: rgba(15, 15, 20, 0.95);
+                                backdrop-filter: blur(12px);
+                                color: #eee;
+                                text-align: left;
+                                border-radius: 8px;
+                                padding: 12px;
+                                position: absolute;
+                                z-index: 1000;
+                                bottom: 150%;
+                                left: 50%;
+                                transform: translateX(-50%);
+                                box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+                                border: 1px solid rgba(255, 255, 255, 0.15);
+                                transition: opacity 0.2s, visibility 0.2s;
+                                font-size: 12px;
+                                font-weight: normal;
+                                font-style: normal;
+                                line-height: 1.4;
+                            }
+                            .info-bubble .tooltip-content::after {
+                                content: "";
+                                position: absolute;
+                                top: 100%;
+                                left: 50%;
+                                margin-left: -6px;
+                                border-width: 6px;
+                                border-style: solid;
+                                border-color: rgba(15, 15, 20, 0.95) transparent transparent transparent;
+                            }
+                            .info-bubble:hover .tooltip-content {
+                                visibility: visible;
+                                opacity: 1;
+                            }
+                        </style>
+                        <div class="card-header">
+                            <span class="card-title">Telegram Notifications</span>
+                        </div>
+                        <p class="form-hint" style="margin-bottom: 15px;">Get notified on Telegram when long Gemini Media chains complete.</p>
+                        <div class="form-group">
+                            <label for="telegram-bot-token">
+                                Bot Token
+                                <span class="info-bubble">i
+                                    <div class="tooltip-content">
+                                        <strong>How to get a Bot Token:</strong>
+                                        <ol style="margin: 5px 0 0 20px; padding: 0;">
+                                            <li>Open Telegram and search for <strong>@BotFather</strong></li>
+                                            <li>Send <code>/newbot</code> and follow the prompts to name it</li>
+                                            <li>Copy the HTTP API Token it gives you and paste it here.</li>
+                                        </ol>
+                                    </div>
+                                </span>
+                            </label>
+                            <input type="password" id="telegram-bot-token" placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ">
+                        </div>
+                        <div class="form-group">
+                            <label for="telegram-chat-id">
+                                Chat ID
+                                <span class="info-bubble">i
+                                    <div class="tooltip-content">
+                                        <strong>How to get your Chat ID:</strong>
+                                        <ol style="margin: 5px 0 0 20px; padding: 0;">
+                                            <li>Search for <strong>@userinfobot</strong> in Telegram</li>
+                                            <li>Send <code>/start</code></li>
+                                            <li>Copy your <strong>Id</strong> (usually a 9-10 digit number)</li>
+                                            <li>Don't forget to press "Start" on your new bot first so it can message you!</li>
+                                        </ol>
+                                    </div>
+                                </span>
+                            </label>
+                            <div class="input-group">
+                                <input type="text" id="telegram-chat-id" placeholder="1234567890">
+                                <button id="test-telegram-btn" class="btn-small">Test</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Local Agent Integration -->
+                    <div class="settings-card">
+                        <div class="card-header">
+                            <span class="card-title">🤖 Local Agent Integration</span>
+                        </div>
+                        <p class="form-hint" style="margin-bottom: 15px;">Allow a third-party local AI agent (like OpenClaw) to control TweetAssist automatically via WebSocket.</p>
+                        <div class="form-group">
+                            <label for="agent-websocket-url-dash">Agent WebSocket URL</label>
+                            <div class="input-group">
+                                <input type="text" id="agent-websocket-url-dash" placeholder="e.g. ws://192.168.1.100:8765">
+                                <button id="validate-agent-btn-dash" class="btn-small">Validate</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="agent-gateway-token-dash">Agent Gateway Token (Optional)</label>
+                            <input type="password" id="agent-gateway-token-dash" placeholder="Paste your OpenClaw token here" class="full-width-input">
+                        </div>
+
+                        <!-- Connection Guide -->
+                        <details class="connection-guide" style="margin-top: 15px; font-size: 0.85em; background: rgba(29, 155, 240, 0.1); border-radius: 8px; padding: 12px; border: 1px solid rgba(29, 155, 240, 0.2);">
+                            <summary style="cursor: pointer; font-weight: 600; color: #1d9bf0;">📖 How to Connect (Startup Guide)</summary>
+                            <div style="margin-top: 10px; line-height: 1.5;">
+                                <ol style="padding-left: 20px; margin: 0;">
+                                    <li><strong>Start OpenClaw:</strong> Run <code>openclaw gateway</code> in WSL.</li>
+                                    <li><strong>Start Relay:</strong> Run <code>node ~/tweetassist-relay/tweetassist-relay.js</code> in WSL.</li>
+                                    <li><strong>Get WSL IP:</strong> Run <code>hostname -I</code> in WSL to get your IP.</li>
+                                    <li><strong>Start Tunnel:</strong> In Windows CMD (Downloads), run:<br>
+                                        <code style="display:block; background:rgba(0,0,0,0.3); padding:5px; margin:5px 0; border-radius:4px; font-size:0.9em; overflow-x:auto;">.\cloudflared-windows-amd64.exe tunnel --url http://YOUR_WSL_IP:8080</code>
+                                    </li>
+                                    <li><strong>Connect:</strong> Copy the new <code>trycloudflare.com</code> URL and paste it into the URL box above.</li>
+                                </ol>
+                            </div>
+                        </details>
                     </div>
                 </div>
 
@@ -318,7 +481,7 @@
                         <!-- Month Navigation -->
                         <div class="calendar-nav">
                             <button class="calendar-nav-btn" id="prev-month">←</button>
-                            <h3 class="calendar-month-title" id="calendar-month-title">January 2026</h3>
+                            <h3 class="calendar-month-title" id="calendar-month-title">February 2026</h3>
                             <button class="calendar-nav-btn" id="next-month">→</button>
                         </div>
 
@@ -443,6 +606,65 @@
                                     <input type="time" class="schedule-time" id="schedule-time">
                                 </div>
                             </div>
+
+                            <!-- Community Posting Toggle & Section -->
+                            <div class="community-posting-wrapper" style="margin-top: 16px;">
+                                <!-- Toggle Row -->
+                                <div
+                                    style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0;">
+                                    <label class="toggle-switch-container"
+                                        style="display: flex; align-items: center; gap: 12px; cursor: pointer;">
+                                        <div class="toggle-switch">
+                                            <input type="checkbox" id="enable-community-posting">
+                                            <span class="slider round"></span>
+                                        </div>
+                                        <span style="font-weight: 600; color: #e7e9ea; font-size: 14px;">👥 Community
+                                            Posting</span>
+                                    </label>
+                                </div>
+
+                                <!-- Community Selection (hidden by default) -->
+                                <div id="community-options" class="community-options hidden"
+                                    style="margin-top: 12px; padding: 12px; background: rgba(29, 155, 240, 0.08); border: 1px solid rgba(29, 155, 240, 0.2); border-radius: 10px;">
+                                    <div style="display: flex; align-items: center; gap: 10px;">
+                                        <select id="community-select" class="community-dropdown" style="flex: 1;">
+                                            <option value="" disabled selected>Select a community...</option>
+                                        </select>
+                                        <button type="button" class="btn-secondary manage-communities-btn"
+                                            id="manage-communities-btn"
+                                            style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; font-size: 12px; white-space: nowrap;">
+                                            <span>➕</span> Add Community
+                                        </button>
+                                    </div>
+                                    <p id="no-communities-msg"
+                                        style="font-size: 11px; color: var(--text-muted); margin-top: 8px; margin-bottom: 0; display: none;">
+                                        No communities added yet. Click "Add Community" to get started!
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Auto-Repost Options -->
+                            <div class="repost-wrapper" style="margin-top: 16px;">
+                                <div class="repost-options"
+                                    style="display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; margin: 0; padding: 0;">
+                                    <label class="toggle-switch-container"
+                                        style="display: flex; align-items: center; gap: 12px; cursor: pointer; margin: 0; padding: 0;">
+                                        <div class="toggle-switch">
+                                            <input type="checkbox" id="enable-auto-repost">
+                                            <span class="slider round"></span>
+                                        </div>
+                                        <span class="toggle-label-text"
+                                            style="font-size: 14px; font-weight: 600; color: #e7e9ea;">Auto-Repost</span>
+                                    </label>
+                                    <div class="repost-delay-input hidden" id="repost-delay-container"
+                                        style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="number" id="repost-delay-hours" min="1" max="168" value="24"
+                                            class="schedule-time" style="width: 60px; padding: 4px 8px;">
+                                        <span class="unit-label"
+                                            style="font-size: 12px; color: var(--text-muted);">hours later</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="composer-footer">
@@ -510,6 +732,13 @@
                             <span class="tool-desc">Turn YouTube videos, articles, or any URL into tweets</span>
                         </div>
                     </div>
+                    <div class="tool-card" data-tool="gemini-media">
+                        <div class="tool-icon">🎨</div>
+                        <div class="tool-info">
+                            <span class="tool-name">Gemini Media Generator</span>
+                            <span class="tool-desc">Generate images & videos with Gemini and auto-save them</span>
+                        </div>
+                    </div>
                     <div class="tool-card coming-soon" data-tool="thread-composer">
                         <div class="tool-icon">🧵</div>
                         <div class="tool-info">
@@ -525,6 +754,134 @@
                     <div class="workspace-header">
                         <button id="back-to-launcher" class="back-btn">← Back to Tools</button>
                         <h3 id="active-tool-name">AI Personality Generator</h3>
+                    </div>
+
+                    <!-- Gemini Media Generator Tool -->
+                    <div id="tool-gemini-media" class="tool-content hidden">
+                        <div class="gemini-media-layout">
+                            <div class="settings-card">
+                                <div class="card-header">
+                                    <span class="card-title">🎨 Generate Media with Gemini</span>
+                                </div>
+
+                                <!-- Media Type Toggle -->
+                                <div class="form-group">
+                                    <label>Media Type</label>
+                                    <div class="media-type-toggle" id="media-type-toggle">
+                                        <button class="type-btn active" data-type="image">
+                                            <span class="type-icon">🖼️</span>
+                                            <span>Image</span>
+                                        </button>
+                                        <button class="type-btn" data-type="video">
+                                            <span class="type-icon">🎬</span>
+                                            <span>Video</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Chain Presets -->
+                                <div class="form-group">
+                                    <label>Chain Preset</label>
+                                    <div class="prompt-controls">
+                                        <select id="gemini-media-preset-select">
+                                            <option value="custom">Custom Chain</option>
+                                        </select>
+                                        <button id="save-media-preset-btn" class="icon-btn" title="Save current chain as preset">💾</button>
+                                        <button id="delete-media-preset-btn" class="icon-btn danger" title="Delete selected preset">🗑️</button>
+                                    </div>
+                                </div>
+
+                                <!-- Prompt Chain Builder -->
+                                <div class="form-group">
+                                    <label>Prompt Chain</label>
+                                    <p class="form-hint">Add steps in order. All steps run in the same Gemini chat so each step can reference previous results.</p>
+                                    <div id="prompt-chain-list" class="prompt-chain-list">
+                                        <!-- Steps populated by JS -->
+                                    </div>
+                                    <button id="add-chain-step-btn" class="btn-add-step">
+                                        <span>＋</span> Add Step
+                                    </button>
+                                </div>
+
+                                <!-- Cycles -->
+                                <div class="form-group">
+                                    <label for="gemini-media-cycles">Cycles</label>
+                                    <p class="form-hint">How many times to repeat the full chain in the same chat</p>
+                                    <div class="iterations-input-row">
+                                        <input type="number" id="gemini-media-cycles" min="1" max="20" value="1" style="width: 80px;">
+                                        <span class="iteration-label">cycle(s)</span>
+                                    </div>
+                                </div>
+
+                                <!-- Save Options -->
+                                <div class="form-group">
+                                    <label>Save & Notify</label>
+                                    <div class="toggle-item">
+                                        <input type="checkbox" id="gemini-media-autosave" checked>
+                                        <span class="toggle-label">Auto-save generated media</span>
+                                    </div>
+                                    <div class="toggle-item" style="margin-top: 8px;">
+                                        <input type="checkbox" id="telegram-notify-enable" checked>
+                                        <span class="toggle-label">Telegram notification on completion</span>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" id="gemini-save-folder-group">
+                                    <label>Save Location</label>
+                                    <p class="form-hint">Choose where to save generated media on your computer</p>
+                                    <div class="save-folder-row">
+                                        <div class="save-folder-display" id="gemini-save-folder-display">
+                                            <span class="folder-icon">📁</span>
+                                            <span class="folder-path" id="gemini-save-folder-path">Downloads / TweetAssist / Gemini</span>
+                                        </div>
+                                        <button id="gemini-browse-folder-btn" class="btn-secondary" type="button">Browse</button>
+                                    </div>
+                                    <input type="hidden" id="gemini-save-folder" value="TweetAssist/Gemini">
+                                </div>
+
+                                <!-- Schedule Options -->
+                                <div class="form-group" id="gemini-schedule-group">
+                                    <label>Schedule Generation</label>
+                                    <div class="schedule-options">
+                                        <div class="form-group">
+                                            <label>📅 Date</label>
+                                            <input type="date" class="schedule-date" id="gemini-schedule-date">
+                                        </div>
+                                        <div class="form-group">
+                                            <label>🕐 Time</label>
+                                            <input type="time" class="schedule-time" id="gemini-schedule-time">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Action Buttons -->
+                                <div class="gemini-action-btns" style="display: flex; gap: 10px;">
+                                    <button id="launch-gemini-media-btn" class="btn-primary" style="flex: 1;">
+                                        <span>🚀</span> Launch &amp; Generate
+                                    </button>
+                                    <button id="schedule-gemini-media-btn" class="btn-secondary" style="flex: 1; padding: 12px 16px; font-weight: 600; font-size: 14px;">
+                                        <span>📅</span> Schedule
+                                    </button>
+                                </div>
+
+                                <!-- Status Area -->
+                                <div id="gemini-media-status" class="extraction-status hidden">
+                                    <div class="status-icon">⏳</div>
+                                    <div class="status-text">Waiting to start...</div>
+                                </div>
+                            </div>
+
+                            <!-- Chat URL & Results -->
+                            <div id="gemini-media-results" class="settings-card" style="display: none;">
+                                <div class="card-header">
+                                    <span class="card-title">📋 Generation History</span>
+                                    <button id="clear-media-history-btn" class="icon-btn danger" title="Clear history">🗑️</button>
+                                </div>
+                                <div id="gemini-media-history-list" class="gemini-history-list">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- URL to Tweets Tool -->
@@ -548,14 +905,7 @@
                                     </select>
                                 </div>
 
-                                <div class="form-group">
-                                    <label for="url-output-type">Output Type</label>
-                                    <select id="url-output-type">
-                                        <option value="tweets">3 Tweet Variations</option>
-                                        <option value="thread">Thread (Key Points)</option>
-                                        <option value="summary">Summary Tweet</option>
-                                    </select>
-                                </div>
+                                <!-- Output Type Removed (Defaulting to 3 variations) -->
 
                                 <button id="extract-and-generate-btn" class="btn-primary full-width" disabled>
                                     <span>✨</span> Extract & Generate
@@ -578,7 +928,7 @@
                     </div>
 
                     <!-- Personality Generator Tool -->
-                    <div id="tool-personality-generator" class="tool-content">
+                    <div id="tool-personality-generator" class="tool-content hidden">
                         <div class="content-creation-layout">
                             <!-- Left Column: Personality Manager -->
                             <div class="creation-column">
@@ -697,6 +1047,41 @@
                 <button id="confirm-cancel-btn" class="btn-secondary">Cancel</button>
                 <button id="confirm-ok-btn" class="btn-danger">Delete</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Manage Communities Modal -->
+    <div id="communities-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 500px;">
+            <h3>👥 Manage Communities</h3>
+            <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 16px;">
+                Add X.com communities you want to post to. Find your community URL like:<br>
+                <code
+                    style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px;">x.com/i/communities/1234567890</code>
+            </p>
+
+            <div class="add-community-form" style="display: flex; gap: 8px; margin-bottom: 16px;">
+                <input type="text" id="community-id-input" placeholder="Community ID (numbers only)" style="flex: 1;">
+                <input type="text" id="community-name-input" placeholder="Name (e.g. AI Builders)" style="flex: 1;">
+                <button type="button" class="btn-primary" id="add-community-btn"
+                    style="padding: 10px 16px;">Add</button>
+            </div>
+
+            <div id="saved-communities-list" class="saved-communities-list">
+                <p style="color: var(--text-muted); text-align: center; padding: 20px;">No communities added yet</p>
+            </div>
+
+            <div class="modal-actions" style="margin-top: 16px;">
+                <button id="close-communities-modal-btn" class="btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Media Preview Modal -->
+    <div id="media-preview-modal" class="media-modal-overlay" style="display: none;">
+        <div class="media-modal-content">
+            <button class="media-modal-close" id="close-media-modal">&times;</button>
+            <div id="media-preview-container"></div>
         </div>
     </div>
 

@@ -163,8 +163,8 @@ body {
     backdrop-filter: blur(30px);
     -webkit-backdrop-filter: blur(30px);
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
     border-top: 1px solid rgba(0, 186, 124, 0.3);
 }
 
@@ -222,11 +222,20 @@ select {
     cursor: pointer;
 }
 
-/* Explicitly style options for dark mode */
+/* Explicitly style options and groups for dark mode */
+select optgroup,
 select option {
     background-color: #15202b;
-    /* Hardcoded dark color to ensure contrast */
     color: #ffffff;
+    font-weight: normal;
+}
+
+select optgroup {
+    font-weight: bold;
+    font-style: normal;
+    background-color: #15202b;
+    color: #8b98a5;
+    /* Slightly muted for the label */
 }
 
 .card-title {
@@ -235,6 +244,63 @@ select option {
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+/* Agent Status Badge */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    transition: var(--transition);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-color);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--text-muted);
+}
+
+/* Disconnected */
+.status-badge.disconnected {
+    border-color: rgba(244, 33, 46, 0.2);
+    color: var(--accent-red);
+}
+.status-badge.disconnected .status-dot {
+    background-color: var(--accent-red);
+    box-shadow: 0 0 8px var(--accent-red);
+}
+
+/* Connecting */
+.status-badge.connecting {
+    border-color: rgba(255, 173, 0, 0.3);
+    color: #ffad00;
+}
+.status-badge.connecting .status-dot {
+    background-color: #ffad00;
+    box-shadow: 0 0 8px #ffad00;
+    animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+/* Connected */
+.status-badge.connected {
+    border-color: rgba(0, 186, 124, 0.3);
+    color: var(--accent-green);
+}
+.status-badge.connected .status-dot {
+    background-color: var(--accent-green);
+    box-shadow: 0 0 8px var(--accent-green);
+}
+
+@keyframes pulse-dot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.5; }
 }
 
 /* Prompt Controls */
@@ -1437,6 +1503,78 @@ select {
     font-size: 13px;
 }
 
+.repost-options {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 12px;
+    margin-top: 16px;
+    width: 100%;
+}
+
+.repost-delay-input {
+    display: flex;
+    align-items: center;
+}
+
+.input-group.compact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.unit-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+/* Toggle Switch */
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.1);
+    transition: .4s;
+    border-radius: 34px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 2px;
+    bottom: 2px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+
+input:checked+.slider {
+    background-color: var(--accent-blue);
+}
+
+input:checked+.slider:before {
+    transform: translateX(16px);
+}
+
 /* Composer Footer */
 .composer-footer {
     padding: 16px 20px;
@@ -1532,6 +1670,46 @@ select {
     display: flex;
     gap: 8px;
     flex-shrink: 0;
+}
+
+/* Action Buttons - Clean Text Style */
+.action-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.action-btn.primary {
+    background: rgba(29, 155, 240, 0.15);
+    border-color: rgba(29, 155, 240, 0.3);
+    color: #1d9bf0;
+}
+
+.action-btn.primary:hover {
+    background: rgba(29, 155, 240, 0.25);
+    border-color: rgba(29, 155, 240, 0.5);
+}
+
+.action-btn.danger {
+    color: rgba(239, 68, 68, 0.8);
+}
+
+.action-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #ef4444;
 }
 
 /* Media Upload States */
@@ -1851,7 +2029,7 @@ select {
 /* Personality List Grid */
 .personalities-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     gap: 12px;
     max-height: 300px;
     overflow-y: auto;
@@ -3013,4 +3191,694 @@ select {
     50% {
         opacity: 0.5;
     }
+}
+
+/* Auto-Repost Badge */
+.auto-repost-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(29, 155, 240, 0.15);
+    color: #1d9bf0;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-left: 8px;
+    border: 1px solid rgba(29, 155, 240, 0.3);
+    white-space: nowrap;
+}
+
+/* Reinforce Today Highlight */
+.calendar-day.today {
+    background: rgba(29, 155, 240, 0.2) !important;
+    border: 1px solid rgba(29, 155, 240, 0.6) !important;
+    box-shadow: 0 0 12px rgba(29, 155, 240, 0.3) !important;
+}
+
+.today-label {
+    color: #1d9bf0 !important;
+    font-weight: 800 !important;
+}
+
+/* ============================================
+   Tweet-Style Post Cards (X.com Design - Compact)
+   ============================================ */
+
+/* Grid container for posts */
+.posts-list,
+.history-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.tweet-card {
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    transition: all 0.2s ease;
+    margin-bottom: 0;
+    height: 220px;
+    min-height: 220px;
+    max-height: 220px;
+}
+
+.tweet-card:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.tweet-card.posted {
+    border-left: 3px solid #00ba7c;
+}
+
+.tweet-card-left {
+    flex-shrink: 0;
+}
+
+.tweet-card .tweet-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(29, 155, 240, 0.3), rgba(0, 186, 124, 0.3));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.tweet-card .tweet-avatar svg {
+    width: 18px;
+    height: 18px;
+}
+
+.tweet-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.tweet-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.tweet-username {
+    font-weight: 700;
+    color: #e7e9ea;
+    font-size: 13px;
+}
+
+.tweet-handle {
+    color: #71767b;
+    font-size: 13px;
+}
+
+.tweet-dot {
+    color: #71767b;
+    font-size: 13px;
+}
+
+.tweet-time {
+    color: #71767b;
+    font-size: 13px;
+}
+
+.tweet-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 3px;
+}
+
+.tweet-badge.scheduled {
+    background: rgba(29, 155, 240, 0.15);
+    color: #1d9bf0;
+    border: 1px solid rgba(29, 155, 240, 0.3);
+}
+
+.tweet-badge.posted {
+    background: rgba(0, 186, 124, 0.15);
+    color: #00ba7c;
+    border: 1px solid rgba(0, 186, 124, 0.3);
+}
+
+.tweet-badge.repost {
+    background: rgba(139, 92, 246, 0.15);
+    color: #a78bfa;
+    border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.tweet-card-text {
+    font-size: 13px;
+    color: #e7e9ea;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+    flex: 1;
+    overflow-y: auto;
+    margin-bottom: 6px;
+}
+
+.tweet-card-media {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    background: rgba(29, 155, 240, 0.1);
+    border: 1px solid rgba(29, 155, 240, 0.2);
+    flex-shrink: 0;
+    max-width: fit-content;
+}
+
+.tweet-card-media img {
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    display: block;
+    border-radius: 4px;
+}
+
+.tweet-card-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: auto;
+    flex-shrink: 0;
+}
+
+.tweet-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 8px;
+    white-space: nowrap;
+    border-radius: 16px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #8b98a5;
+}
+
+.tweet-action-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #e7e9ea;
+}
+
+.tweet-action-btn svg {
+    width: 14px;
+    height: 14px;
+    opacity: 0.8;
+}
+
+.tweet-action-btn.primary {
+    background: rgba(29, 155, 240, 0.15);
+    border-color: rgba(29, 155, 240, 0.3);
+    color: #1d9bf0;
+}
+
+.tweet-action-btn.primary:hover {
+    background: rgba(29, 155, 240, 0.25);
+    color: #60a5fa;
+}
+
+.tweet-action-btn.danger {
+    background: rgba(244, 33, 46, 0.1);
+    border-color: rgba(244, 33, 46, 0.2);
+    color: #f4212e;
+}
+
+.tweet-action-btn.danger:hover {
+    background: rgba(244, 33, 46, 0.2);
+    color: #fb7185;
+}
+
+/* Responsive: single column on smaller screens */
+@media (max-width: 900px) {
+
+    .posts-list,
+    .history-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ============================================
+   Media Preview Modal
+   ============================================ */
+
+.media-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.9);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(10px);
+}
+
+.media-modal-content {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+}
+
+.media-modal-close {
+    position: absolute;
+    top: -40px;
+    right: 0;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
+    font-size: 28px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.media-modal-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.1);
+}
+
+#media-preview-container img {
+    max-width: 90vw;
+    max-height: 85vh;
+    object-fit: contain;
+    border-radius: 12px;
+}
+
+#media-preview-container video {
+    max-width: 90vw;
+    max-height: 85vh;
+    border-radius: 12px;
+}
+
+.tweet-card-media {
+    cursor: pointer;
+}
+
+.tweet-card-media:hover {
+    background: rgba(29, 155, 240, 0.2);
+    border-color: rgba(29, 155, 240, 0.4);
+}
+
+/* ============================================
+   Gemini Media Generator - Liquid Glass
+   ============================================ */
+
+.gemini-media-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 680px;
+}
+
+/* Media Type Toggle - Segmented Control */
+.media-type-toggle {
+    display: flex;
+    gap: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: var(--radius-pill);
+    padding: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.media-type-toggle .type-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    font-family: inherit;
+}
+
+.media-type-toggle .type-btn:hover {
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.media-type-toggle .type-btn.active {
+    background: linear-gradient(135deg, rgba(0, 186, 124, 0.25) 0%, rgba(29, 155, 240, 0.25) 100%);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 4px 16px -4px rgba(0, 186, 124, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(0, 186, 124, 0.3);
+}
+
+.media-type-toggle .type-icon {
+    font-size: 16px;
+}
+
+/* Iterations Row */
+.iterations-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.iterations-input-row input[type="number"] {
+    width: 80px !important;
+    text-align: center;
+    padding: 10px 8px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.iteration-label {
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+/* History List */
+.gemini-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.gemini-history-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    transition: all 0.2s ease;
+}
+
+.gemini-history-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.gemini-history-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(0, 186, 124, 0.15), rgba(29, 155, 240, 0.15));
+    border-radius: 10px;
+    border: 1px solid rgba(0, 186, 124, 0.2);
+}
+
+.gemini-history-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.gemini-history-prompt {
+    font-size: 13px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+}
+
+.gemini-history-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.gemini-history-meta a {
+    color: var(--accent-blue);
+    text-decoration: none;
+    transition: opacity 0.2s ease;
+}
+
+.gemini-history-meta a:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+}
+
+.gemini-history-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.gemini-history-badge.image {
+    background: rgba(139, 92, 246, 0.15);
+    color: #a78bfa;
+    border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.gemini-history-badge.video {
+    background: rgba(236, 72, 153, 0.15);
+    color: #f472b6;
+    border: 1px solid rgba(236, 72, 153, 0.25);
+}
+
+.history-delete-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 16px;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    opacity: 0; 
+}
+
+.gemini-history-item:hover .history-delete-btn {
+    opacity: 1;
+}
+
+.history-delete-btn:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+/* Full width button */
+.btn-primary.full-width {
+    width: 100%;
+    justify-content: center;
+}
+
+/* ============================================
+   Toast Notifications
+   ============================================ */
+
+.toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 10001;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.toast-container > * {
+    pointer-events: auto;
+}
+
+/* ============================================
+   Prompt Chain Builder
+   ============================================ */
+
+.prompt-chain-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.chain-step-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.chain-step-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.chain-step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(0, 186, 124, 0.25), rgba(29, 155, 240, 0.25));
+    border: 1px solid rgba(0, 186, 124, 0.3);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 6px;
+}
+
+.chain-step-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.chain-step-content textarea {
+    min-height: 60px;
+    resize: vertical;
+}
+
+.chain-step-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-top: 4px;
+}
+
+.chain-step-actions button {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-muted);
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+.chain-step-actions button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+}
+
+.chain-step-actions button.step-delete:hover {
+    background: rgba(244, 33, 46, 0.15);
+    color: var(--accent-red);
+    border-color: rgba(244, 33, 46, 0.3);
+}
+
+/* Add Step Button */
+.btn-add-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.btn-add-step:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(0, 186, 124, 0.3);
+    color: var(--accent-green);
+}
+
+/* Save Folder Row */
+.save-folder-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.save-folder-display {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-md);
+    min-height: 42px;
+}
+
+.save-folder-display .folder-icon {
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.save-folder-display .folder-path {
+    font-size: 13px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.save-folder-row .btn-secondary {
+    flex-shrink: 0;
+    white-space: nowrap;
 }

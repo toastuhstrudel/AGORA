@@ -261,7 +261,7 @@ async function handleGenerateClick(tweetInfo, resultContainer) {
       selectedModel = model['xai-model'] || 'grok-4-1-fast-non-reasoning';
     } else {
       const model = await chrome.storage.local.get(['gemini-model']);
-      selectedModel = model['gemini-model'] || 'gemini-1.5-flash';
+      selectedModel = model['gemini-model'] || 'gemini-2.5-flash';
     }
 
     console.log(`Generating reply for ${tweetInfo.id} using ${provider}/${selectedModel}`);
@@ -571,7 +571,23 @@ async function handleGenerateClick(tweetInfo, resultContainer) {
                     }
                   }, 300);
                 } else {
-                  // If not auto-send, just signal resume for Scout to continue
+                  // Manual send — watch for the post toast to count the reply stat
+                  const statsCheckInterval = setInterval(() => {
+                    const toasts = document.querySelectorAll('[data-testid="toast"]');
+                    for (const toast of toasts) {
+                      const text = toast.innerText || "";
+                      if (text.includes("Your post was sent") || (text.toLowerCase().includes("sent") && text.toLowerCase().includes("post"))) {
+                        clearInterval(statsCheckInterval);
+                        incrementDailyStats();
+                        console.log("[TweetAssist] Manual reply detected via toast — stats incremented.");
+                        return;
+                      }
+                    }
+                  }, 500);
+                  // Stop watching after 60 seconds
+                  setTimeout(() => clearInterval(statsCheckInterval), 60000);
+
+                  // Signal Scout to resume
                   setTimeout(() => {
                     chrome.storage.local.set({ 'scout-resume-scouting': true });
                   }, 500);
@@ -710,10 +726,31 @@ async function injectPostContent() {
     // Get pending post from storage
     const result = await chrome.storage.local.get(['pending-post']);
     const pendingPost = result['pending-post'];
+    console.log('[TweetAssist V2] Pending post data:', pendingPost); // DEBUG LOG
 
     if (!pendingPost) {
       console.log('[TweetAssist] No pending post found');
       return;
+    }
+
+    // NEW: Handle Community Selection if applicable
+    if (pendingPost.communityId && pendingPost.communityName) {
+      console.log(`[TweetAssist] Community post detected: ${pendingPost.communityName}`);
+
+      // Wait for compose box first
+      await waitForElement('[data-testid="tweetTextarea_0"]', 10000);
+
+      // Attempt to select community
+      const success = await selectCommunity(pendingPost.communityName);
+      if (!success) {
+        console.error('[TweetAssist] Community selection failed. ABORTING post to prevent accidental timeline posting.');
+        alert('TweetAssist Error: Could not select the Community. Post aborted to prevent posting to your main timeline.');
+        return; // ABORT
+      } else {
+        console.log('[TweetAssist] Community selected successfully.');
+        // Small delay for UI to settle
+        await new Promise(r => setTimeout(r, 1000));
+      }
     }
 
     console.log('[TweetAssist] Injecting post content:', pendingPost.text?.substring(0, 50));
@@ -957,22 +994,45 @@ async function tryClipboardWithEvents(editor, text) {
 async function autoClickPostButton() {
   console.log('[TweetAssist] Waiting for Post button to enable...');
 
-  // Wait up to 8 seconds for the button to be ENABLED  
+  // Wait up to 120 seconds for the button to be ENABLED (video uploads can take a while)
   let attempts = 0;
-  while (attempts < 40) {
+  const maxAttempts = 600; // 600 * 200ms = 120 seconds
+  let lastLogTime = Date.now();
+
+  while (attempts < maxAttempts) {
     const btn = document.querySelector('[data-testid="tweetButton"]');
     if (btn) {
       const isDisabled = btn.disabled || btn.getAttribute('aria-disabled') === 'true';
       if (!isDisabled) {
         console.log('[TweetAssist] Clicking Post button!');
         btn.click();
-        return;
+
+        // Also dispatch mouse events for robustness
+        const events = ['mousedown', 'mouseup', 'click'];
+        events.forEach(eventType => {
+          const event = new MouseEvent(eventType, {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            buttons: 1
+          });
+          btn.dispatchEvent(event);
+        });
+
+        return true;
+      } else {
+        // Log progress every 10 seconds
+        if (Date.now() - lastLogTime > 10000) {
+          console.log(`[TweetAssist] Post button still disabled. Waiting for media upload... (${Math.round(attempts * 0.2)}s elapsed)`);
+          lastLogTime = Date.now();
+        }
       }
     }
     await new Promise(r => setTimeout(r, 200));
     attempts++;
   }
-  console.log('[TweetAssist] Timed out waiting for Post button to enable');
+  console.log('[TweetAssist] Timed out waiting for Post button to enable after 120 seconds');
+  return false;
 }
 
 
@@ -1409,4 +1469,493 @@ function createScanProgressOverlay(targetCount) {
   `;
 
   return overlay;
+}
+
+// ============================================
+// Auto-Repost Feature: Post Confirmation Spy
+// ============================================
+
+// Spy for the "Your post was sent" toast notification to capture ID
+const toastObserver = new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    if (mutation.addedNodes.length) {
+      // Look for the toast container or the toast itself
+      // X.com toasts usually have "Your post was sent" or similar text
+      // and a "View" link
+      const toasts = document.querySelectorAll('[data-testid="toast"]');
+
+      toasts.forEach(toast => {
+        if (toast.dataset.processed) return;
+
+        const textContent = toast.innerText || "";
+        if (textContent.includes("Your post was sent") || textContent.includes("Your post was sent")) {
+          toast.dataset.processed = "true";
+
+          // Find the "View" link which contains the status ID
+          const viewLink = toast.querySelector('a[href*="/status/"]');
+          if (viewLink) {
+            const href = viewLink.getAttribute('href');
+            const match = href.match(/\/status\/(\d+)/);
+
+            if (match && match[1]) {
+              const tweetId = match[1];
+              console.log(`[TweetAssist] Detected new post ID from toast: ${tweetId}`);
+
+              chrome.runtime.sendMessage({
+                action: 'tweet-posted',
+                tweetId: tweetId,
+                timestamp: Date.now()
+              });
+            }
+          }
+        }
+      });
+    }
+  }
+});
+
+// Start observing the body for added nodes (toasts are usually appended to a layer)
+toastObserver.observe(document.body, { childList: true, subtree: true });
+
+// Backup: URL Spy (for manual navigation cases)
+let lastUrl = location.href;
+const urlSpyObserver = new MutationObserver(() => {
+  const url = location.href;
+  if (url !== lastUrl) {
+    lastUrl = url;
+    checkIfTweetPosted(url);
+  }
+});
+
+urlSpyObserver.observe(document, { subtree: true, childList: true });
+
+function checkIfTweetPosted(url) {
+  // Regex for x.com/username/status/123456789 (and mobile matches if any)
+  // twitter.com is redirected to x.com usually, but safe to match both if needed (or just x.com)
+  const match = url.match(/(?:x\.com|twitter\.com)\/[^\/]+\/status\/(\d+)/);
+  if (match && match[1]) {
+    const tweetId = match[1];
+
+    // Check session storage to avoid duplicate events for the same post visit
+    if (!sessionStorage.getItem(`processed_post_${tweetId}`)) {
+      console.log(`[TweetAssist] Detected new post URL: ${tweetId}`);
+
+      // Delay to ensure it's stable
+      setTimeout(() => {
+        chrome.runtime.sendMessage({
+          action: 'tweet-posted',
+          tweetId: tweetId,
+          timestamp: Date.now()
+        });
+        sessionStorage.setItem(`processed_post_${tweetId}`, 'true');
+      }, 2000);
+    }
+  }
+}
+
+urlSpyObserver.observe(document, { subtree: true, childList: true });
+
+function checkIfTweetPosted(url) {
+  // Regex for x.com/username/status/123456789 (and mobile matches if any)
+  // twitter.com is redirected to x.com usually, but safe to match both if needed (or just x.com)
+  const match = url.match(/(?:x\.com|twitter\.com)\/[^\/]+\/status\/(\d+)/);
+  if (match && match[1]) {
+    const tweetId = match[1];
+
+    // Check session storage to avoid duplicate events for the same post visit
+    if (!sessionStorage.getItem(`processed_post_${tweetId}`)) {
+      console.log(`[TweetAssist] Detected new post URL: ${tweetId}`);
+
+      // Delay to ensure it's stable
+      setTimeout(() => {
+        chrome.runtime.sendMessage({
+          action: 'tweet-posted',
+          tweetId: tweetId,
+          timestamp: Date.now()
+        });
+        sessionStorage.setItem(`processed_post_${tweetId}`, 'true');
+      }, 2000);
+    }
+  }
+}
+
+// Helper to select community (V3)
+// Helper to select community (V4 - with verification)
+async function selectCommunity(communityName) {
+  console.log('[TweetAssist V4] Attempting to select community:', communityName);
+
+  // Helper to find element by text content
+  const findByText = (selector, text) => {
+    return Array.from(document.querySelectorAll(selector))
+      .find(el => el.textContent && el.textContent.trim().toLowerCase().includes(text.toLowerCase()));
+  };
+
+  try {
+    // 1. Find Audience Selector
+    const audienceSelectorSelectors = [
+      '[data-testid*="audience-selector"]',
+      '[aria-haspopup="menu"][role="button"][data-testid*="audience"]',
+      '[data-testid="public-audience-selector"]',
+      '[aria-label="Choose audience"]'
+    ];
+
+    let audienceBtn = null;
+    for (const sel of audienceSelectorSelectors) {
+      const candidates = document.querySelectorAll(sel);
+      for (const candidate of candidates) {
+        if (candidate.offsetParent !== null) {
+          audienceBtn = candidate;
+          break;
+        }
+      }
+      if (audienceBtn) break;
+    }
+
+    if (!audienceBtn) {
+      audienceBtn = findByText('[role="button"]', 'Everyone') || findByText('[role="button"]', 'Public');
+    }
+
+    if (!audienceBtn) {
+      console.error('[TweetAssist V4] Audience selector button not found.');
+      return false;
+    }
+
+    // VERIFICATION: Check current status
+    const initialText = audienceBtn.innerText;
+    console.log(`[TweetAssist V4] Current audience: "${initialText}"`);
+
+    if (initialText.includes(communityName)) {
+      console.log('[TweetAssist V4] Already in correct community.');
+      return true;
+    }
+
+    console.log('[TweetAssist V4] Clicking audience selector...');
+    audienceBtn.click();
+    await new Promise(r => setTimeout(r, 1500));
+
+    // 2. Click "Communities" option
+    let communitiesOption = null;
+    const menuItems = document.querySelectorAll('[role="menuitem"], [data-testid="Dropdown"] div, span');
+
+    for (const item of menuItems) {
+      if (item.textContent.trim() === 'Communities') {
+        communitiesOption = item.closest('[role="menuitem"]') || item;
+        break;
+      }
+    }
+
+    if (!communitiesOption) {
+      communitiesOption = findByText('[role="menuitem"] span', 'Communities') || findByText('span', 'Communities');
+    }
+
+    if (communitiesOption) {
+      console.log('[TweetAssist V4] Clicking "Communities" option...');
+      communitiesOption.click();
+      await new Promise(r => setTimeout(r, 2000));
+    } else {
+      console.warn('[TweetAssist V4] "Communities" option not found. Checking list...');
+    }
+
+    // 3. Select the specific community
+    const communityItems = document.querySelectorAll('[role="menuitem"], [data-testid="cellInnerDiv"], [data-testid="UserCell"]');
+    let targetCommunity = null;
+
+    for (const item of communityItems) {
+      // Check for exact(ish) match avoids false positives
+      const text = item.innerText || '';
+      if (text.toLowerCase().includes(communityName.toLowerCase())) {
+        targetCommunity = item;
+        break;
+      }
+    }
+
+    if (targetCommunity) {
+      console.log(`[TweetAssist V5] Found community "${communityName}". Attempting enhanced selection...`);
+
+      // Strategy 1: Focus and Dispatch Events on the Menu Item
+      targetCommunity.focus();
+
+      const simulateClick = (element) => {
+        ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(eventType => {
+          const event = new MouseEvent(eventType, {
+            view: window,
+            bubbles: true,
+            cancelable: true,
+            buttons: 1 // Primary button
+          });
+          element.dispatchEvent(event);
+        });
+      };
+
+      simulateClick(targetCommunity);
+      await new Promise(r => setTimeout(r, 2000));
+
+      // VERIFICATION LOOP
+      // Re-find the button and check text
+      let newAudienceBtn = null;
+      for (const sel of audienceSelectorSelectors) {
+        const candidates = document.querySelectorAll(sel);
+        for (const candidate of candidates) {
+          if (candidate.offsetParent !== null) {
+            newAudienceBtn = candidate;
+            break;
+          }
+        }
+        if (newAudienceBtn) break;
+      }
+
+      let verified = false;
+      if (newAudienceBtn) {
+        const finalText = newAudienceBtn.innerText;
+        if (finalText.toLowerCase().includes(communityName.toLowerCase())) {
+          verified = true;
+        }
+      }
+
+      // Strategy 2: If failed, try finding the inner text span and clicking that
+      if (!verified) {
+        console.log(`[TweetAssist V5] Menu item click didn't work. Trying inner text element...`);
+
+        // Find the element with the specific text INSIDE the targetCommunity
+        const innerTextEls = Array.from(targetCommunity.querySelectorAll('*'));
+        const specificTextEl = innerTextEls.find(el => el.textContent === communityName) ||
+          innerTextEls.find(el => el.textContent.includes(communityName));
+
+        if (specificTextEl) {
+          console.log(`[TweetAssist V5] Clicking inner text element:`, specificTextEl);
+          simulateClick(specificTextEl);
+          await new Promise(r => setTimeout(r, 2000));
+        }
+
+        // Re-verify
+        if (newAudienceBtn) {
+          const retryText = newAudienceBtn.innerText;
+          if (retryText.toLowerCase().includes(communityName.toLowerCase())) {
+            verified = true;
+          }
+        }
+      }
+
+      if (verified) {
+        console.log('[TweetAssist V5] VERIFICATION PASSED.');
+        return true;
+      } else {
+        console.error('[TweetAssist V5] VERIFICATION FAILED. Audience did not update after multiple attempts.');
+        return false;
+      }
+    }
+
+    console.warn(`[TweetAssist V4] Community "${communityName}" not found in list.`);
+    return false;
+
+  } catch (err) {
+    console.error('[TweetAssist V4] Error selecting community:', err);
+    return false;
+  }
+}
+
+// OLD implementation (Renamed)
+async function selectCommunity_OLD(communityName) {
+  console.log('[TweetAssist V2] Attempting to select community:', communityName);
+
+  // Helper to find element by text content (case insensitiveish)
+  const findByText = (selector, text) => {
+    return Array.from(document.querySelectorAll(selector))
+      .find(el => el.textContent && el.textContent.trim().toLowerCase().includes(text.toLowerCase()));
+  };
+
+  try {
+    // 1. Click Audience Selector
+    // Try multiple strategies to find the button
+    const audienceSelectorSelectors = [
+      '[data-testid*="audience-selector"]',
+      '[aria-haspopup="menu"][role="button"][data-testid*="audience"]',
+      '[data-testid="public-audience-selector"]',
+      '[aria-label="Choose audience"]'
+    ];
+
+    let audienceBtn = null;
+
+    // Strategy A: Selectors
+    for (const sel of audienceSelectorSelectors) {
+      const candidates = document.querySelectorAll(sel);
+      for (const candidate of candidates) {
+        if (candidate.offsetParent !== null) { // visible
+          audienceBtn = candidate;
+          break;
+        }
+      }
+      if (audienceBtn) {
+        console.log(`[TweetAssist V3] Found audience button via selector: ${sel}`);
+        break;
+      }
+    }
+
+    // Strategy B: Text Content "Everyone" or "Public"
+    if (!audienceBtn) {
+      audienceBtn = findByText('[role="button"]', 'Everyone') || findByText('[role="button"]', 'Public');
+      if (audienceBtn) console.log(`[TweetAssist V3] Found audience button via text.`);
+    }
+
+    if (!audienceBtn) {
+      console.error('[TweetAssist V3] Audience selector button not found.');
+      return false;
+    }
+
+    console.log('[TweetAssist V3] Clicking audience selector...');
+    audienceBtn.click();
+    await new Promise(r => setTimeout(r, 1500)); // Wait for menu
+
+    // 2. Click "Communities" option
+    const menuItems = document.querySelectorAll('[role="menuitem"], [data-testid="Dropdown"] div, span');
+    let communitiesOption = null;
+
+    for (const item of menuItems) {
+      if (item.textContent.trim() === 'Communities') {
+        communitiesOption = item.closest('[role="menuitem"]') || item;
+        break;
+      }
+    }
+
+    if (!communitiesOption) {
+      // Try finding "Communities" via text anywhere in menu
+      communitiesOption = findByText('[role="menuitem"] span', 'Communities') || findByText('span', 'Communities');
+    }
+
+    if (communitiesOption) {
+      console.log('[TweetAssist V3] Clicking "Communities" option...');
+      communitiesOption.click();
+      await new Promise(r => setTimeout(r, 2000)); // Wait for community list
+    } else {
+      console.warn('[TweetAssist V3] "Communities" option not found. Checking if already in community list or if menu structure changed...');
+      // Log menu text for debugging
+      const menuText = Array.from(document.querySelectorAll('[role="menu"]')).map(m => m.innerText).join('\n---\n');
+      console.log('[TweetAssist V3] Visible Menu Content:', menuText);
+    }
+
+    // 3. Select the specific community
+    const communityItems = document.querySelectorAll('[role="menuitem"], [data-testid="cellInnerDiv"], [data-testid="UserCell"]');
+    let targetCommunity = null;
+
+    // Exact match first
+    for (const item of communityItems) {
+      if (item.textContent.toLowerCase().includes(communityName.toLowerCase())) {
+        targetCommunity = item;
+        break;
+      }
+    }
+
+    if (targetCommunity) {
+      console.log(`[TweetAssist V3] Found community "${communityName}". Clicking...`);
+      targetCommunity.click();
+      await new Promise(r => setTimeout(r, 1000));
+      return true;
+    }
+
+    console.warn(`[TweetAssist V3] Community "${communityName}" not found in list.`);
+    // Log visible items
+    const visibleItems = Array.from(communityItems).map(i => i.innerText.substring(0, 20)).join(', ');
+    console.log('[TweetAssist V3] Visible Community Items:', visibleItems);
+
+    return false;
+
+  } catch (err) {
+    console.error('[TweetAssist V3] Error selecting community:', err);
+    return false;
+  }
+}
+
+// OLD implementation (Renamed)
+async function selectCommunity_OLD(communityName) {
+  console.log('[TweetAssist V2] Attempting to select community:', communityName);
+
+  // Helper to find element by text content (case insensitiveish)
+  const findByText = (selector, text) => {
+    return Array.from(document.querySelectorAll(selector))
+      .find(el => el.textContent && el.textContent.trim().includes(text));
+  };
+
+  try {
+    // 1. Click Audience Selector (e.g. "Everyone", "Public")
+    // It's usually the button above the text area
+    // Selector: Try a few known patterns for the audience selector button
+    const audienceSelectorSelectors = [
+      '[data-testid*="audience-selector"]',
+      '[aria-haspopup="menu"][role="button"]',
+      '[data-testid="public-audience-selector"]'
+    ];
+
+    let audienceBtn = null;
+    for (const sel of audienceSelectorSelectors) {
+      const candidates = document.querySelectorAll(sel);
+      // Filter for button that is likely the audience selector (often has text "Everyone" or "Circle")
+      for (const candidate of candidates) {
+        // Ensure it's inside the compose area if possible, or just pick the visible one
+        if (candidate.offsetParent !== null) { // visible
+          audienceBtn = candidate;
+          break;
+        }
+      }
+      if (audienceBtn) break;
+    }
+
+    if (!audienceBtn) {
+      console.log('[TweetAssist] Audience selector button not found.');
+      return false;
+    }
+
+    console.log('[TweetAssist] Clicking audience selector...');
+    audienceBtn.click();
+    await new Promise(r => setTimeout(r, 1500)); // Wait for menu
+
+    // 2. Find and Click "Communities" option in the unknown menu structure
+    // We look for any element with text "Communities" in the menu
+    const menuItems = document.querySelectorAll('[role="menuitem"], [data-testid="Dropdown"] div, span');
+    let communitiesOption = null;
+
+    for (const item of menuItems) {
+      if (item.textContent.trim() === 'Communities') {
+        // Check if it's clickable or part of a clickable row
+        communitiesOption = item.closest('[role="menuitem"]') || item;
+        break;
+      }
+    }
+
+    if (communitiesOption) {
+      console.log('[TweetAssist] Clicking "Communities" option...');
+      communitiesOption.click();
+      await new Promise(r => setTimeout(r, 2000)); // Wait for community list
+    } else {
+      console.warn('[TweetAssist] "Communities" option not found. Checking if already in community list...');
+      // It might be that we are already viewing the community list if the last post was to a community?
+      // Or maybe the menu lists communities directly?
+    }
+
+    // 3. Select the specific community
+    // Search for the community name in the list
+    // It could be in a new menu or the same one
+    const communityItems = document.querySelectorAll('[role="menuitem"], [data-testid="cellInnerDiv"]');
+    let targetCommunity = null;
+
+    for (const item of communityItems) {
+      if (item.textContent.includes(communityName)) {
+        targetCommunity = item;
+        break;
+      }
+    }
+
+    if (targetCommunity) {
+      console.log(`[TweetAssist] Found community "${communityName}". Clicking...`);
+      targetCommunity.click();
+      await new Promise(r => setTimeout(r, 1000));
+      return true;
+    }
+
+    console.warn(`[TweetAssist] Community "${communityName}" not found in list.`);
+    return false;
+
+  } catch (err) {
+    console.error('[TweetAssist] Error selecting community:', err);
+    return false;
+  }
 }

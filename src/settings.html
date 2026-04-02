@@ -3,92 +3,178 @@
 
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" href="style.css">
-    <title>Tweet Assist Settings</title>
-    <script src="settings.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tweet Assist | Settings</title>
+    <!-- Premium Stylesheet -->
+    <link rel="stylesheet" href="settings_new.css">
 </head>
 
 <body>
-    <div class="container fade-in">
+    <div class="container">
 
-        <!-- Header -->
-        <header style="justify-content: start; gap: 15px;">
-            <a href="index.html" class="back-btn" style="text-decoration: none; font-size: 1.2em;">⬅️</a>
+        <!-- Minimalist Page Header -->
+        <header>
+            <a href="index.html" class="back-btn" title="Back to Dashboard">←</a>
             <h1>Settings</h1>
         </header>
 
-        <!-- Stats Settings -->
+        <!-- AI Core Configuration Card -->
         <div class="glass-panel">
-            <div class="section-title">Stats Configuration</div>
-            <div class="form-group">
-                <label for="reset-hour">Daily Reset Hour (0-23)</label>
-                <div style="font-size: 0.8em; opacity: 0.7; margin-bottom: 5px;">
-                    Input the hour (local time) when your "day" should restart.
-                    <br>Example: 17 = 5:00 PM.
-                </div>
-                <input type="number" id="reset-hour" min="0" max="23" placeholder="0">
+            <div class="section-title">
+                <span>🧠</span> AI Core Configuration
             </div>
-        </div>
+            <p class="section-desc">Select your preferred AI engine and authenticate with your API credentials.</p>
 
-        <!-- Main Configuration Panel (Moved from index.html) -->
-        <div class="glass-panel">
-            <div class="section-title">AI Configuration</div>
-
-            <!-- Provider Selection -->
             <div class="form-group">
-                <label for="provider-select">AI Provider</label>
+                <label for="provider-select">Intelligence Provider</label>
                 <select id="provider-select">
-                    <option value="gemini">Gemini (Free Tier)</option>
-                    <option value="openai">OpenAI</option>
-                    <option value="xai">xAI (Grok)</option>
+                    <option value="gemini">Google Gemini (Free/Pro)</option>
+                    <option value="openai">OpenAI (GPT-4o/o1)</option>
+                    <option value="xai">xAI (Grok-3/Grok-4)</option>
                 </select>
             </div>
 
-            <!-- OpenAI Config -->
+            <!-- OpenAI Dynamic Config -->
             <div id="openai-config" class="hidden form-group">
+                <label for="api-key">OpenAI API Key</label>
                 <div class="validation-group">
                     <input type="password" id="api-key" placeholder="sk-...">
-                    <button id="validate-button" class="btn-primary">Validate</button>
+                    <button id="validate-button" class="btn-primary">Verify</button>
                 </div>
-                <label class="checkbox-group">
-                    <input type="checkbox" id="show-api-key"> Show API Key
+                <label class="checkbox-group" style="margin-top: 10px;">
+                    <span>Show Plaintext Key</span>
+                    <input type="checkbox" id="show-api-key">
                 </label>
             </div>
 
-            <!-- Gemini Config -->
+            <!-- Gemini Dynamic Config -->
             <div id="gemini-config" class="form-group">
+                <label for="gemini-api-key">Google Gemini API Key</label>
                 <div class="validation-group">
                     <input type="password" id="gemini-api-key" placeholder="AIza...">
-                    <button id="validate-gemini-button" class="btn-primary">Validate</button>
+                    <button id="validate-gemini-button" class="btn-primary">Verify</button>
                 </div>
-                <label class="checkbox-group">
-                    <input type="checkbox" id="show-gemini-api-key"> Show API Key
+                <label class="checkbox-group" style="margin-top: 10px;">
+                    <span>Show Plaintext Key</span>
+                    <input type="checkbox" id="show-gemini-api-key">
                 </label>
+                
+                <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--glass-border);">
+                    <label for="gemini-account-index">Multi-Account Session Index</label>
+                    <p class="section-desc">If your Pro subscription is on a non-primary Google account (e.g. /u/1/), specify the index here.</p>
+                    <input type="number" id="gemini-account-index" min="0" max="9" placeholder="0">
+                </div>
             </div>
 
-            <!-- xAI Config -->
+            <!-- xAI Dynamic Config -->
             <div id="xai-config" class="hidden form-group">
+                <label for="xai-api-key">xAI (Grok) API Key</label>
                 <div class="validation-group">
                     <input type="password" id="xai-api-key" placeholder="xai-...">
-                    <button id="validate-xai-button" class="btn-primary">Validate</button>
+                    <button id="validate-xai-button" class="btn-primary">Verify</button>
                 </div>
-                <label class="checkbox-group">
-                    <input type="checkbox" id="show-xai-api-key"> Show API Key
+                <label class="checkbox-group" style="margin-top: 10px;">
+                    <span>Show Plaintext Key</span>
+                    <input type="checkbox" id="show-xai-api-key">
                 </label>
             </div>
 
-            <!-- Model Selection -->
-            <div class="form-group">
-                <label for="models-select">Select Model</label>
+            <div class="form-group" style="margin-top: 24px;">
+                <label for="models-select">Active Intelligence Model</label>
                 <select id="models-select"></select>
             </div>
         </div>
 
-        <!-- Footer -->
+        <!-- Global Performance Stats Card -->
+        <div class="glass-panel">
+            <div class="section-title">
+                <span>📈</span> Performance & Analytics
+            </div>
+            <p class="section-desc">Configure how your daily metrics and engagement targets are calculated.</p>
+            <div class="form-group">
+                <label for="reset-hour">Daily Analytics Reset Hour (0-23)</label>
+                <p class="section-desc" style="font-size: 0.8em;">Define when your activity counter resets to zero. (e.g., 17 = 5:00 PM local time).</p>
+                <input type="number" id="reset-hour" min="0" max="23" placeholder="0">
+            </div>
+        </div>
+
+        <!-- Notification Hub Card -->
+        <div class="glass-panel">
+            <div class="section-title">
+                <span>🔔</span> Notification Hub (Telegram)
+            </div>
+            <p class="section-desc">Receive instant updates on your mobile device when long Gemini Media generation chains are completed.</p>
+            
+            <div class="form-group">
+                <label for="telegram-bot-token">Telegram Bot Token</label>
+                <input type="password" id="telegram-bot-token" placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ">
+            </div>
+
+            <div class="form-group">
+                <label for="telegram-chat-id">Personal Chat ID</label>
+                <div class="validation-group">
+                    <input type="text" id="telegram-chat-id" placeholder="-1001234567890">
+                    <button id="test-telegram-btn" class="btn-primary">Send Test</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Local Agent Integration Card -->
+        <div class="glass-panel">
+            <div class="section-title">
+                <span>🤖</span> Autonomous Agent Integration
+            </div>
+            <p class="section-desc">Bridge TweetAssist with external AI Orchestrators like OpenClaw via secure WebSocket relay.</p>
+            
+            <div class="form-group">
+                <label for="agent-websocket-url">Remote Relay WebSocket URL</label>
+                <div class="validation-group">
+                    <input type="text" id="agent-websocket-url" placeholder="wss://your-tunnel.trycloudflare.com">
+                    <button id="validate-agent-btn" class="btn-primary">Validate</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="agent-gateway-token">Secure Gateway Token (Optional)</label>
+                <input type="password" id="agent-gateway-token" placeholder="Authorization Token">
+            </div>
+
+            <div id="agent-status-container" style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px;">
+                <label style="margin: 0;">Live Connection Status</label>
+                <div id="agent-status-badge" class="status-badge disconnected">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Inactive</span>
+                </div>
+            </div>
+
+            <!-- The 5-Step Startup Guide Redesign -->
+            <details class="connection-guide">
+                <summary>Startup Architecture Guide</summary>
+                <div class="guide-content">
+                    <p style="margin-bottom: 12px; color: var(--text-muted); font-size: 0.9em;">Follow these steps on your Mini-PC to establish the command bridge:</p>
+                    <ol style="padding-left: 20px;">
+                        <li><strong>Gateway:</strong> Launch <code>openclaw gateway</code> in WSL.</li>
+                        <li><strong>Relay:</strong> Run <code>node tweetassist-relay.js</code> in WSL.</li>
+                        <li><strong>Identifier:</strong> Execute <code>hostname -I</code> to get your WSL IP.</li>
+                        <li><strong>Tunnel:</strong> In Windows CMD (Downloads), execute:<br>
+                            <code>.\cloudflared-windows-amd64.exe tunnel --url http://YOUR_WSL_IP:8080</code>
+                        </li>
+                        <li><strong>Sync:</strong> Copy the generated <code>trycloudflare.com</code> address into the URL field above.</li>
+                    </ol>
+                </div>
+            </details>
+        </div>
+
+        <!-- Page Footer -->
         <footer>
-            <a href="#" style="pointer-events: none;">© 2026 Tweet Assist</a>
+            <a href="https://github.com/itstoasti/SocialGathering-TweetAssist" target="_blank">Documentation</a>
+            <a href="#" style="pointer-events: none; opacity: 0.5;">TweetAssist v1.0.0</a>
+            <a href="changelog.html" target="_blank">What's New</a>
         </footer>
     </div>
+
+    <!-- Core Logic (ID Binding) -->
+    <script src="settings.js"></script>
 </body>
 
 </html>
